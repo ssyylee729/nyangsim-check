@@ -21,12 +21,17 @@ export const FONT = 'Jua_400Regular';
 
 export type Slot = 'morning' | 'lunch' | 'afternoon' | 'dinner' | 'night';
 
-export const SLOTS: { key: Slot; label: string; emoji: string; hint: string }[] = [
-  { key: 'morning', label: '오전', emoji: '🌅', hint: '엄마, 아침은 먹었어? 굶으면 안 돼!' },
-  { key: 'lunch', label: '점심', emoji: '🍚', hint: '점심 뭐 챙겨 먹었어?' },
-  { key: 'afternoon', label: '오후', emoji: '☕', hint: '엄마 오후 간식 먹었으면 라니한테만 살짝 말해봐' },
-  { key: 'dinner', label: '저녁', emoji: '🍽️', hint: '엄마 저녁은 꼭 챙겨 먹어야 돼! 건강하게!' },
-  { key: 'night', label: '밤', emoji: '🌙', hint: '밤에 뭐 먹었는지 라니한테 솔직하게...' },
+export const DEFAULT_NICKNAME = '엄마';
+export const NICKNAME_MAX = 10;
+/** 라니는 남자 고양이라서 누나/형으로 부른다 */
+export const NICKNAME_PRESETS = ['엄마', '아빠', '누나', '형', '이모', '삼촌', '집사'];
+
+export const SLOTS: { key: Slot; label: string; emoji: string; hint: (n: string) => string }[] = [
+  { key: 'morning', label: '오전', emoji: '🌅', hint: (n) => `${n}, 아침은 먹었어? 굶으면 안 돼!` },
+  { key: 'lunch', label: '점심', emoji: '🍚', hint: () => '점심 뭐 챙겨 먹었어?' },
+  { key: 'afternoon', label: '오후', emoji: '☕', hint: (n) => `${n} 오후 간식 먹었으면 라니한테만 살짝 말해봐` },
+  { key: 'dinner', label: '저녁', emoji: '🍽️', hint: (n) => `${n} 저녁은 꼭 챙겨 먹어야 돼! 건강하게!` },
+  { key: 'night', label: '밤', emoji: '🌙', hint: () => '밤에 뭐 먹었는지 라니한테 솔직하게...' },
 ];
 
 export type Score = 'praise' | 'soso' | 'reflect';
@@ -38,11 +43,11 @@ export const SCORES: {
   mood: NyangMood;
   color: string;
   soft: string;
-  cheer: string;
+  cheer: (n: string) => string;
 }[] = [
-  { key: 'praise', label: '칭찬해', value: 3, mood: 'happy', color: colors.green, soft: colors.greenSoft, cheer: '엄마 오늘 완전 잘했어! 라니가 칭찬해줄게냥~ 🎉' },
-  { key: 'soso', label: '쏘쏘', value: 2, mood: 'soso', color: colors.orange, soft: colors.yellowSoft, cheer: '엄마 나쁘지 않았어. 내일은 더 건강하게 먹어보자냥!' },
-  { key: 'reflect', label: '반성해', value: 1, mood: 'reflect', color: colors.red, soft: colors.redSoft, cheer: '괜찮아 엄마... 내일 다시 하면 돼. 라니가 옆에 있을게 💪' },
+  { key: 'praise', label: '칭찬해', value: 3, mood: 'happy', color: colors.green, soft: colors.greenSoft, cheer: (n) => `${n} 오늘 완전 잘했어! 라니가 칭찬해줄게냥~ 🎉` },
+  { key: 'soso', label: '쏘쏘', value: 2, mood: 'soso', color: colors.orange, soft: colors.yellowSoft, cheer: (n) => `${n} 나쁘지 않았어. 내일은 더 건강하게 먹어보자냥!` },
+  { key: 'reflect', label: '반성해', value: 1, mood: 'reflect', color: colors.red, soft: colors.redSoft, cheer: (n) => `괜찮아 ${n}... 내일 다시 하면 돼. 라니가 옆에 있을게 💪` },
 ];
 
 export const scoreInfo = (s: Score | null | undefined) => SCORES.find((x) => x.key === s) ?? null;
@@ -54,4 +59,23 @@ export function scoreFromAverage(avg: number) {
   return SCORES[2];
 }
 
-export const NOTIFICATION_HOURS = [8, 13, 18, 22] as const;
+export type ReminderKey = 'morning' | 'lunch' | 'dinner' | 'night';
+
+export type Reminder = { key: ReminderKey; hour: number; minute: number; enabled: boolean };
+
+export const REMINDER_LABELS: Record<ReminderKey, string> = {
+  morning: '🌅 아침 체크',
+  lunch: '🍚 점심 체크',
+  dinner: '🍽️ 저녁 체크',
+  night: '🌙 밤 양심고백 체크',
+};
+
+export const DEFAULT_REMINDERS: Reminder[] = [
+  { key: 'morning', hour: 8, minute: 0, enabled: true },
+  { key: 'lunch', hour: 13, minute: 0, enabled: true },
+  { key: 'dinner', hour: 18, minute: 0, enabled: true },
+  { key: 'night', hour: 22, minute: 0, enabled: true },
+];
+
+export const formatTime = (hour: number, minute: number) =>
+  `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;

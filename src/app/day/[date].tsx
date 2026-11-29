@@ -9,7 +9,7 @@ import { formatKorean } from '@/lib/dates';
 export default function DayDetailScreen() {
   const { date } = useLocalSearchParams<{ date: string }>();
   return (
-    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+    <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
       <View style={styles.header}>
         <Pressable onPress={() => router.back()} hitSlop={12} style={styles.back}>
           <T style={{ fontSize: 20 }}>‹</T>

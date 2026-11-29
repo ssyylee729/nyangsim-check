@@ -7,7 +7,8 @@ import * as Notifications from 'expo-notifications';
 import { useFonts, Jua_400Regular } from '@expo-google-fonts/jua';
 import { DB_NAME, migrate } from '@/db';
 import { colors } from '@/lib/constants';
-import { scheduleDailyReminders, setupNotificationHandler } from '@/lib/notifications';
+import { setupNotificationHandler } from '@/lib/notifications';
+import { PrefsProvider } from '@/lib/prefs';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 setupNotificationHandler();
@@ -19,10 +20,7 @@ export default function RootLayout() {
     if (fontsLoaded) SplashScreen.hideAsync().catch(() => {});
   }, [fontsLoaded]);
 
-  // 앱을 열 때마다 알림 문구를 새로 뽑아 다시 예약한다.
-  useEffect(() => {
-    scheduleDailyReminders().catch(() => {});
-  }, []);
+  // 알림 예약은 PrefsProvider 가 저장된 호칭/시간을 읽은 뒤에 한다.
 
   // 알림을 눌러서 들어오면 오늘 탭으로 보낸다.
   useEffect(() => {
@@ -36,11 +34,13 @@ export default function RootLayout() {
 
   return (
     <SQLiteProvider databaseName={DB_NAME} onInit={migrate}>
-      <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="day/[date]" options={{ presentation: 'card' }} />
-      </Stack>
+      <PrefsProvider>
+        <StatusBar style="dark" />
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="day/[date]" options={{ presentation: 'card' }} />
+        </Stack>
+      </PrefsProvider>
     </SQLiteProvider>
   );
 }

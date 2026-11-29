@@ -1,0 +1,140 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useSQLiteContext } from 'expo-sqlite';
+import { getSetting, setSetting } from '@/db';
+import { DEFAULT_NICKNAME, DEFAULT_REMINDERS, NICKNAME_MAX, type Reminder } from '@/lib/constants';
+import { cancelDailyReminders, scheduleDailyReminders } from '@/lib/notifications';
+
+const KEY_NICKNAME = 'nickname';
+const KEY_REMINDERS = 'reminders';
+const KEY_ENABLED = 'reminders_enabled';
+
+type Prefs = {
+  /** 라니가 부르는 호칭 (기본값: 엄마) */
+  nickname: string;
+  remindersEnabled: boolean;
+  reminders: Reminder[];
+  setNickname: (name: string) => Promise<void>;
+  /** 알림 전체 on/off. 켰는데 권한이 없으면 false 를 돌려준다. */
+  setRemindersEnabled: (on: boolean) => Promise<boolean>;
+  updateReminder: (next: Reminder) => Promise<boolean>;
+  /** 현재 설정대로 다시 예약 (권한이 없으면 false) */
+  reschedule: () => Promise<boolean>;
+};
+
+const PrefsContext = createContext<Prefs | null>(null);
+
+function parseReminders(raw: string | null): Reminder[] {
+  if (!raw) return DEFAULT_REMINDERS;
+  try {
+    const saved = JSON.parse(raw) as Partial<Reminder>[];
+    // 저장된 값이 있어도 항목 구성은 기본값을 기준으로 맞춘다 (항목 추가/삭제에 대비)
+    return DEFAULT_REMINDERS.map((d) => {
+      const s = saved.find((x) => x.key === d.key);
+      if (!s) return d;
+      const hour = Number.isInteger(s.hour) && s.hour! >= 0 && s.hour! < 24 ? s.hour! : d.hour;
+      const minute = Number.isInteger(s.minute) && s.minute! >= 0 && s.minute! < 60 ? s.minute! : d.minute;
+      return { key: d.key, hour, minute, enabled: s.enabled ?? d.enabled };
+    });
+  } catch {
+    return DEFAULT_REMINDERS;
+  }
+}
+
+export function normalizeNickname(name: string) {
+  return name.trim().slice(0, NICKNAME_MAX);
+}
+
+export function PrefsProvider({ children }: { children: ReactNode }) {
+  const db = useSQLiteContext();
+  const [loaded, setLoaded] = useState(false);
+  const [nickname, setNicknameState] = useState(DEFAULT_NICKNAME);
+  const [remindersEnabled, setEnabledState] = useState(true);
+  const [reminders, setRemindersState] = useState<Reminder[]>(DEFAULT_REMINDERS);
+
+  const apply = useCallback(
+    async (enabled: boolean, list: Reminder[], name: string) => {
+      if (!enabled) {
+        await cancelDailyReminders();
+        return true;
+      }
+      return scheduleDailyReminders(list, name);
+    },
+    [],
+  );
+
+  // 처음 열 때 설정을 읽고, 알림 문구를 새로 뽑아 다시 예약한다.
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const [n, r, e] = await Promise.all([
+        getSetting(db, KEY_NICKNAME),
+        getSetting(db, KEY_REMINDERS),
+        getSetting(db, KEY_ENABLED),
+      ]);
+      if (!alive) return;
+      const name = n && normalizeNickname(n) ? normalizeNickname(n) : DEFAULT_NICKNAME;
+      const list = parseReminders(r);
+      const enabled = e !== 'off';
+      setNicknameState(name);
+      setRemindersState(list);
+      setEnabledState(enabled);
+      setLoaded(true);
+      apply(enabled, list, name).catch(() => {});
+    })().catch(() => setLoaded(true));
+    return () => {
+      alive = false;
+    };
+  }, [db, apply]);
+
+  const setNickname = useCallback(
+    async (raw: string) => {
+      const name = normalizeNickname(raw) || DEFAULT_NICKNAME;
+      setNicknameState(name);
+      await setSetting(db, KEY_NICKNAME, name);
+      // 알림 문구에도 호칭이 들어가니 다시 예약
+      await apply(remindersEnabled, reminders, name).catch(() => false);
+    },
+    [db, apply, remindersEnabled, reminders],
+  );
+
+  const setRemindersEnabled = useCallback(
+    async (on: boolean) => {
+      setEnabledState(on);
+      await setSetting(db, KEY_ENABLED, on ? 'on' : 'off');
+      return apply(on, reminders, nickname);
+    },
+    [db, apply, reminders, nickname],
+  );
+
+  const updateReminder = useCallback(
+    async (next: Reminder) => {
+      const list = reminders.map((r) => (r.key === next.key ? next : r));
+      setRemindersState(list);
+      await setSetting(db, KEY_REMINDERS, JSON.stringify(list));
+      return apply(remindersEnabled, list, nickname);
+    },
+    [db, apply, reminders, remindersEnabled, nickname],
+  );
+
+  const reschedule = useCallback(
+    () => apply(remindersEnabled, reminders, nickname),
+    [apply, remindersEnabled, reminders, nickname],
+  );
+
+  const value = useMemo<Prefs>(
+    () => ({ nickname, remindersEnabled, reminders, setNickname, setRemindersEnabled, updateReminder, reschedule }),
+    [nickname, remindersEnabled, reminders, setNickname, setRemindersEnabled, updateReminder, reschedule],
+  );
+
+  if (!loaded) return null;
+  return <PrefsContext.Provider value={value}>{children}</PrefsContext.Provider>;
+}
+
+export function usePrefs(): Prefs {
+  const ctx = useContext(PrefsContext);
+  if (!ctx) throw new Error('usePrefs must be used inside <PrefsProvider>');
+  return ctx;
+}
+
+/** 화면 문구에 쓰는 호칭 */
+export const useNickname = () => usePrefs().nickname;

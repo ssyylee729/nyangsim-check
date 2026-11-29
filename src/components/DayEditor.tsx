@@ -16,6 +16,7 @@ import {
 } from '@/db';
 import { colors, SCORES, SLOTS, scoreInfo, type Score, type Slot } from '@/lib/constants';
 import { formatKorean } from '@/lib/dates';
+import { useNickname } from '@/lib/prefs';
 import { Nyang } from './Nyang';
 import { Button, Card, SpeechBubble, T } from './ui';
 
@@ -29,6 +30,7 @@ type Draft = { slot: Slot; id: number | null; text: string; confession: boolean 
 
 export function DayEditor({ date, isToday = false }: Props) {
   const db = useSQLiteContext();
+  const n = useNickname();
   const [meals, setMeals] = useState<Meal[]>([]);
   const [day, setDay] = useState<DayRecord>({ date, score: null, memo: '' });
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -51,10 +53,10 @@ export function DayEditor({ date, isToday = false }: Props) {
   const info = scoreInfo(day.score);
 
   const greeting = (() => {
-    if (info) return info.cheer;
-    if (confessionCount > 0) return `엄마 양심고백 ${confessionCount}건 접수됐어... 😾 그래도 솔직해서 칭찬할게.`;
-    if (meals.length === 0) return isToday ? '엄마 오늘 뭐 먹었는지 라니한테만 말해봐~' : '엄마, 이 날은 아직 기록이 없어.';
-    return '엄마 잘 기록하고 있네! 건강 챙겨줘서 고마워 ⭐ 하루 끝에 점수도 매겨봐';
+    if (info) return info.cheer(n);
+    if (confessionCount > 0) return `${n} 양심고백 ${confessionCount}건 접수됐어... 😾 그래도 솔직해서 칭찬할게.`;
+    if (meals.length === 0) return isToday ? `${n} 오늘 뭐 먹었는지 라니한테만 말해봐~` : `${n}, 이 날은 아직 기록이 없어.`;
+    return `${n} 잘 기록하고 있네! 건강 챙겨줘서 고마워 ⭐ 하루 끝에 점수도 매겨봐`;
   })();
 
   const mascotMood = info ? info.mood : confessionCount > 0 ? 'angry' : meals.length === 0 ? 'idle' : 'eating';
@@ -63,7 +65,7 @@ export function DayEditor({ date, isToday = false }: Props) {
     if (!draft) return;
     const text = draft.text.trim();
     if (!text) {
-      Alert.alert('앗', '엄마 먹은 걸 적어야 기록할 수 있어 🐱');
+      Alert.alert('앗', `${n} 먹은 걸 적어야 기록할 수 있어 🐱`);
       return;
     }
     if (draft.id) await updateMeal(db, draft.id, text, draft.confession);
@@ -74,7 +76,7 @@ export function DayEditor({ date, isToday = false }: Props) {
   }
 
   function confirmDelete(meal: Meal) {
-    Alert.alert('지울 거야 엄마?', `"${meal.text}" 기록을 지울게.`, [
+    Alert.alert(`지울 거야 ${n}?`, `"${meal.text}" 기록을 지울게.`, [
       { text: '아니야', style: 'cancel' },
       {
         text: '지울게',
@@ -110,22 +112,24 @@ export function DayEditor({ date, isToday = false }: Props) {
           return (
             <Card key={slot.key} style={styles.slotCard}>
               <View style={styles.slotHeader}>
-                <T style={{ fontSize: 19 }}>
-                  {slot.emoji} {slot.label}
-                </T>
-                {!editing && (
-                  <Pressable
-                    onPress={() => setDraft({ slot: slot.key, id: null, text: '', confession: false })}
-                    style={styles.addBtn}
-                    hitSlop={8}
-                  >
-                    <T style={{ color: colors.orangeDark, fontSize: 15 }}>＋ 기록</T>
-                  </Pressable>
-                )}
+                {/* 이모지와 라벨을 따로 그려야 안드로이드에서 다시 그릴 때 글자가 잘리지 않는다 */}
+                <View style={styles.slotTitle}>
+                  <T style={{ fontSize: 19 }}>{slot.emoji}</T>
+                  <T style={styles.slotLabel}>{slot.label}</T>
+                </View>
+                {/* 입력 중에도 버튼 자리는 유지해서 헤더 레이아웃이 바뀌지 않게 한다 */}
+                <Pressable
+                  onPress={() => setDraft({ slot: slot.key, id: null, text: '', confession: false })}
+                  style={[styles.addBtn, editing && styles.hidden]}
+                  disabled={!!editing}
+                  hitSlop={8}
+                >
+                  <T style={{ color: colors.orangeDark, fontSize: 15 }}>＋ 기록</T>
+                </Pressable>
               </View>
 
               {slotMeals.length === 0 && !editing && (
-                <T style={{ color: colors.textSoft, fontSize: 14, marginTop: 6 }}>{slot.hint}</T>
+                <T style={{ color: colors.textSoft, fontSize: 14, marginTop: 6 }}>{slot.hint(n)}</T>
               )}
 
               {slotMeals.map((meal) =>
@@ -163,7 +167,7 @@ export function DayEditor({ date, isToday = false }: Props) {
                     <Nyang mood="angry" view="face" size={44} />
                     <View style={{ flex: 1, marginLeft: 8 }}>
                       <T style={{ fontSize: 16, color: editing.confession ? colors.red : colors.text }}>
-                        {editing.confession ? '엄마 양심고백 접수됐다냥!!' : '엄마 양심고백 할 거 있어?'}
+                        {editing.confession ? `${n} 양심고백 접수됐다냥!!` : `${n} 양심고백 할 거 있어?`}
                       </T>
                       <T style={{ fontSize: 12, color: colors.textSoft }}>
                         {editing.confession ? '누르면 취소할 수 있어' : '몰래 먹은 거라면 눌러서 라니한테 솔직하게!'}
@@ -184,7 +188,7 @@ export function DayEditor({ date, isToday = false }: Props) {
         <Card style={{ marginTop: 6 }}>
           <T style={{ fontSize: 19, marginBottom: 4 }}>⭐ 오늘 나에게 점수를</T>
           <T style={{ color: colors.textSoft, fontSize: 13, marginBottom: 12 }}>
-            {isToday ? '엄마 하루가 끝났다면 스스로 점수를 매겨봐' : '엄마 이 날을 돌아보며 점수를 매겨봐'}
+            {isToday ? `${n} 하루가 끝났다면 스스로 점수를 매겨봐` : `${n} 이 날을 돌아보며 점수를 매겨봐`}
           </T>
           <View style={styles.row}>
             {SCORES.map((s) => {
@@ -211,7 +215,7 @@ export function DayEditor({ date, isToday = false }: Props) {
             onChangeText={setMemo}
             onEndEditing={() => setDayMemo(db, date, memo.trim()).catch(() => {})}
             onBlur={() => setDayMemo(db, date, memo.trim()).catch(() => {})}
-            placeholder="엄마 오늘 하루는 어땠어? 라니한테만 말해봐"
+            placeholder={`${n} 오늘 하루는 어땠어? 라니한테만 말해봐`}
             placeholderTextColor={colors.textSoft}
             style={[styles.input, { minHeight: 48 }]}
             multiline
@@ -228,6 +232,9 @@ const styles = StyleSheet.create({
   dateTitle: { fontSize: 24, marginBottom: 2, marginLeft: 4 },
   slotCard: { paddingVertical: 14 },
   slotHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  slotTitle: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
+  slotLabel: { fontSize: 19, minWidth: 24, flexShrink: 0 },
+  hidden: { opacity: 0 },
   addBtn: { backgroundColor: colors.cardWarm, borderRadius: 999, paddingVertical: 5, paddingHorizontal: 12 },
   mealRow: {
     flexDirection: 'row',

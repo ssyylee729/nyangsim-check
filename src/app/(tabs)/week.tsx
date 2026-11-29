@@ -9,6 +9,7 @@ import { Button, Card, Chip, SpeechBubble, T } from '@/components/ui';
 import { EMPTY_ANSWERS, getWeekSummary, getWeeklyReview, saveWeeklyReview, type WeekSummary, type WeeklyAnswers } from '@/db';
 import { colors, scoreFromAverage, scoreInfo } from '@/lib/constants';
 import { addDays, DOW_LABELS, todayKey, weekLabel, weekRangeLabel, weekStartOf } from '@/lib/dates';
+import { useNickname } from '@/lib/prefs';
 
 type Question = {
   key: keyof WeeklyAnswers;
@@ -26,6 +27,7 @@ const QUESTIONS: Question[] = [
 
 export default function WeekScreen() {
   const db = useSQLiteContext();
+  const n = useNickname();
   const params = useLocalSearchParams<{ start?: string }>();
   const thisWeek = weekStartOf(todayKey());
   const [weekStart, setWeekStart] = useState(thisWeek);
@@ -59,12 +61,12 @@ export default function WeekScreen() {
     await saveWeeklyReview(db, { weekStart, answers, summary: text.trim() });
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     setDirty(false);
-    Alert.alert('저장했어 엄마 🐾', `${weekLabel(weekStart)} 총평은 라니가 잘 간직할게!`);
+    Alert.alert(`저장했어 ${n} 🐾`, `${weekLabel(weekStart)} 총평은 라니가 잘 간직할게!`);
   }
 
   function shift(delta: number) {
     if (dirty) {
-      Alert.alert('엄마 저장 안 했어!', '저장하지 않은 총평이 있어. 그래도 넘어갈 거야?', [
+      Alert.alert(`${n} 저장 안 했어!`, '저장하지 않은 총평이 있어. 그래도 넘어갈 거야?', [
         { text: '잠깐만', style: 'cancel' },
         { text: '넘어갈래', onPress: () => setWeekStart(addDays(weekStart, delta * 7)) },
       ]);
@@ -103,9 +105,9 @@ export default function WeekScreen() {
             <Nyang mood={face?.mood ?? 'idle'} size={92} />
             <SpeechBubble style={{ marginLeft: 14, flex: 1 }}>
               {avg == null
-                ? '엄마, 이 주는 아직 점수가 없어.'
+                ? `${n}, 이 주는 아직 점수가 없어.`
                 : `이번 주 평균 ${avg.toFixed(1)}점! ${
-                    totalConfession > 0 ? `엄마 양심고백이 ${totalConfession}번이나 있었어 😾` : '양심고백 0건, 엄마 대단해! ✨'
+                    totalConfession > 0 ? `${n} 양심고백이 ${totalConfession}번이나 있었어 😾` : `양심고백 0건, ${n} 대단해! ✨`
                   }`}
             </SpeechBubble>
           </View>
@@ -139,7 +141,7 @@ export default function WeekScreen() {
 
           {isFuture ? (
             <Card>
-              <T style={{ textAlign: 'center', color: colors.textSoft }}>아직 오지 않은 주야 엄마. 그때 다시 라니한테 와줘 🐾</T>
+              <T style={{ textAlign: 'center', color: colors.textSoft }}>아직 오지 않은 주야 {n}. 그때 다시 라니한테 와줘 🐾</T>
             </Card>
           ) : (
             <>
@@ -174,7 +176,7 @@ export default function WeekScreen() {
                     setText(v);
                     setDirty(true);
                   }}
-                  placeholder="엄마 이번 주는 어땠어? 잘한 점, 아쉬운 점, 다음 주 건강 다짐을 라니한테 말해봐!"
+                  placeholder={`${n} 이번 주는 어땠어? 잘한 점, 아쉬운 점, 다음 주 건강 다짐을 라니한테 말해봐!`}
                   placeholderTextColor={colors.textSoft}
                   style={styles.textarea}
                   multiline

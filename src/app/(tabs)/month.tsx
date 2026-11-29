@@ -8,6 +8,7 @@ import { Card, SpeechBubble, T } from '@/components/ui';
 import { getWeekSummary, type WeekSummary } from '@/db';
 import { colors, SCORES, scoreFromAverage, scoreInfo } from '@/lib/constants';
 import { DOW_LABELS, todayKey, weekLabel, weeksOfMonth } from '@/lib/dates';
+import { useNickname } from '@/lib/prefs';
 
 function weekAverage(w: WeekSummary): number | null {
   const vals = w.days.map((d) => scoreInfo(w.scores[d])?.value).filter((v): v is number => v != null);
@@ -17,6 +18,7 @@ function weekAverage(w: WeekSummary): number | null {
 
 export default function MonthScreen() {
   const db = useSQLiteContext();
+  const n = useNickname();
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth());
@@ -69,9 +71,9 @@ export default function MonthScreen() {
           <Nyang mood={monthFace?.mood ?? 'idle'} size={92} />
           <SpeechBubble style={{ marginLeft: 14, flex: 1 }}>
             {monthAvg == null
-              ? '엄마 아직 점수가 없어. 오늘부터 건강하게 하나씩 채워보자냥!'
-              : `엄마 이번 달 평균은 ${monthAvg.toFixed(1)}점이야. ${
-                  monthAvg >= 2.5 ? '건강 잘 챙기고 있네, 엄마 최고! 🎉' : monthAvg >= 1.75 ? '조금만 더 건강 챙겨줘 엄마!' : '엄마 반성 모드... 라니랑 같이 다시 해보자 💪'
+              ? `${n} 아직 점수가 없어. 오늘부터 건강하게 하나씩 채워보자냥!`
+              : `${n} 이번 달 평균은 ${monthAvg.toFixed(1)}점이야. ${
+                  monthAvg >= 2.5 ? `건강 잘 챙기고 있네, ${n} 최고! 🎉` : monthAvg >= 1.75 ? `조금만 더 건강 챙겨줘 ${n}!` : `${n} 반성 모드... 라니랑 같이 다시 해보자 💪`
                 }`}
           </SpeechBubble>
         </View>

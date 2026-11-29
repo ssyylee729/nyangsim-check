@@ -39,3 +39,7 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# local backups / personal files
+package-lock.nexus-backup.json
+KakaoTalk_Photo_*
