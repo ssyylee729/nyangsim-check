@@ -28,7 +28,7 @@ export const NICKNAME_PRESETS = ['엄마', '아빠', '누나', '형', '이모', 
 
 export const SLOTS: { key: Slot; label: string; emoji: string; hint: (n: string) => string }[] = [
   { key: 'morning', label: '아침', emoji: '🌅', hint: (n) => `${n}, 아침은 먹었어? 굶으면 안 돼!` },
-  { key: 'lunch', label: '점심', emoji: '🍚', hint: () => '점심 뭐 챙겨 먹었어?' },
+  { key: 'lunch', label: '점심', emoji: '🍚', hint: () => '행복한 점심시간! 건강하게 먹어줘' },
   { key: 'afternoon', label: '오후', emoji: '☕', hint: (n) => `${n} 오후 간식 먹었으면 라니한테만 살짝 말해봐` },
   { key: 'dinner', label: '저녁', emoji: '🍽️', hint: (n) => `${n} 저녁은 꼭 챙겨 먹어야 돼! 건강하게!` },
   { key: 'night', label: '밤', emoji: '🌙', hint: () => '밤에 뭐 먹었는지 라니한테 솔직하게...' },
@@ -64,10 +64,10 @@ export type ReminderKey = 'morning' | 'lunch' | 'dinner' | 'night';
 export type Reminder = { key: ReminderKey; hour: number; minute: number; enabled: boolean };
 
 export const REMINDER_LABELS: Record<ReminderKey, string> = {
-  morning: '🌅 아침 체크',
-  lunch: '🍚 점심 체크',
-  dinner: '🍽️ 저녁 체크',
-  night: '🌙 밤 양심고백 체크',
+  morning: '아침 체크',
+  lunch: '점심 체크',
+  dinner: '저녁 체크',
+  night: '밤 냥심고백 체크',
 };
 
 export const DEFAULT_REMINDERS: Reminder[] = [

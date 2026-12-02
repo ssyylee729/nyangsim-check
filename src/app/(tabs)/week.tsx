@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -79,7 +80,7 @@ export default function WeekScreen() {
     }, [load]),
   );
 
-  const scrollRef = useRef<ScrollViewInstance>(null);
+  const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
   useTabReselect(() => {
     scrollRef.current?.scrollTo({ y: 0, animated: true });
     // 저장 안 한 총평이 있으면 날아가지 않게 다시 읽지 않는다.
@@ -112,8 +113,7 @@ export default function WeekScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+      <KeyboardAwareScrollView ref={scrollRef} bottomOffset={40} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <View style={styles.titleRow}>
             <Pressable onPress={() => shift(-1)} hitSlop={12} style={styles.arrow}>
               <T style={{ fontSize: 20 }}>‹</T>
@@ -211,8 +211,7 @@ export default function WeekScreen() {
               <Button label={dirty ? '총평 저장하기' : '저장됨 ✓'} onPress={save} disabled={!dirty} />
             </>
           )}
-        </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance, type TextInputInstance } from 'react-native';
+import { Alert, Keyboard, Platform, Pressable, StyleSheet, TextInput, View, type TextInputInstance } from 'react-native';
+import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import * as Haptics from 'expo-haptics';
@@ -33,6 +34,8 @@ type Session = Draft & { date: string; dirty: boolean };
 
 /** 타이핑이 멈추고 이만큼 지나면 자동 저장 */
 const AUTOSAVE_MS = 600;
+/** 입력창 blur 뒤 편집기를 닫기까지 기다리는 시간 (그 사이 토글을 누르면 닫지 않는다) */
+const CLOSE_DELAY_MS = 200;
 
 export function DayEditor({ date, isToday = false }: Props) {
   const db = useSQLiteContext();
@@ -44,10 +47,13 @@ export function DayEditor({ date, isToday = false }: Props) {
   const session = useRef<Session | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
-  /** 양심고백 토글을 누르는 동안 입력창 blur 로 편집기가 닫히지 않게 한다 (웹) */
-  const keepOpen = useRef(false);
+  /**
+   * 입력창에서 포커스가 빠지면 바로 닫지 않고 잠깐 기다린다.
+   * 웹에서는 양심고백 토글의 onPressIn 이 blur 보다 50ms 늦게 와서, 바로 닫으면 토글이 사라져 눌리지 않는다.
+   */
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inputRef = useRef<TextInputInstance>(null);
-  const scrollRef = useRef<ScrollViewInstance>(null);
+  const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
 
   const load = useCallback(async () => {
     const [m, d] = await Promise.all([getMeals(db, date), getDay(db, date)]);
@@ -67,7 +73,7 @@ export function DayEditor({ date, isToday = false }: Props) {
 
   const greeting = (() => {
     if (info) return info.cheer(n);
-    if (confessionCount > 0) return `${n} 양심고백 ${confessionCount}건 접수됐어... 😾 그래도 솔직해서 칭찬할게.`;
+    if (confessionCount > 0) return `${n} 냥심고백 ${confessionCount}건 접수됐어... 😾 그래도 솔직해서 칭찬할게.`;
     if (meals.length === 0) return isToday ? `${n} 오늘 뭐 먹었는지 라니한테만 말해봐~` : `${n}, 이 날은 아직 기록이 없어.`;
     return `${n} 잘 기록하고 있네! 건강 챙겨줘서 고마워 ⭐ 하루 끝에 점수도 매겨봐`;
   })();
@@ -112,7 +118,14 @@ export function DayEditor({ date, isToday = false }: Props) {
     await load();
   }, [flush, load]);
 
+  function cancelClose() {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    closeTimer.current = null;
+  }
+
   function openEditor(next: Draft) {
+    // 이전 편집기의 예약된 닫기가 새 편집기를 닫지 않도록 먼저 취소한다.
+    cancelClose();
     if (session.current) closeEditor();
     session.current = { ...next, date, dirty: false };
     setDraft(next);
@@ -131,7 +144,7 @@ export function DayEditor({ date, isToday = false }: Props) {
 
   function toggleConfession() {
     const s = session.current;
-    keepOpen.current = false;
+    cancelClose();
     if (!s) return;
     if (!s.confession) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
     edit({ confession: !s.confession }, true);
@@ -139,15 +152,20 @@ export function DayEditor({ date, isToday = false }: Props) {
   }
 
   function onInputBlur() {
-    if (keepOpen.current) return;
-    closeEditor();
+    cancelClose();
+    closeTimer.current = setTimeout(() => {
+      closeTimer.current = null;
+      closeEditor();
+    }, CLOSE_DELAY_MS);
   }
+
+  useEffect(() => cancelClose, []);
 
   // 키보드를 내리면(안드로이드 뒤로가기 등) 편집을 마친 걸로 본다.
   useEffect(() => {
     if (Platform.OS === 'web') return;
     const sub = Keyboard.addListener('keyboardDidHide', () => {
-      if (!keepOpen.current) closeEditor();
+      closeEditor();
     });
     return () => sub.remove();
   }, [closeEditor]);
@@ -189,9 +207,9 @@ export function DayEditor({ date, isToday = false }: Props) {
     await load();
   }
 
+  // bottomOffset: 입력창 아래 양심고백 버튼까지 키보드 위에 보이도록 여유를 둔다
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+    <KeyboardAwareScrollView ref={scrollRef} bottomOffset={120} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={styles.hero}>
           <Nyang mood={mascotMood} size={isToday ? 112 : 92} />
           <SpeechBubble style={{ marginLeft: 14, flex: 1 }}>{greeting}</SpeechBubble>
@@ -234,7 +252,7 @@ export function DayEditor({ date, isToday = false }: Props) {
                     style={[styles.mealRow, meal.confession && styles.mealConfession]}
                   >
                     <T style={{ flex: 1, fontSize: 16 }}>{meal.text}</T>
-                    {meal.confession && <T style={styles.confessTag}>😾 양심고백</T>}
+                    {meal.confession && <T style={styles.confessTag}>😾 냥심고백</T>}
                   </Pressable>
                 ),
               )}
@@ -249,6 +267,7 @@ export function DayEditor({ date, isToday = false }: Props) {
                     value={editing.text}
                     onChangeText={(text) => edit({ text })}
                     onBlur={onInputBlur}
+                    onFocus={cancelClose}
                     placeholder="예) 김치찌개, 공기밥 반 공기"
                     placeholderTextColor={colors.textSoft}
                     style={styles.input}
@@ -256,15 +275,15 @@ export function DayEditor({ date, isToday = false }: Props) {
                     multiline
                   />
                   <Pressable
-                    onPressIn={() => (keepOpen.current = true)}
-                    onPressOut={() => setTimeout(() => (keepOpen.current = false), 300)}
+                    onPressIn={cancelClose}
+                    onPressOut={() => inputRef.current?.focus()}
                     onPress={toggleConfession}
                     style={[styles.confessToggle, editing.confession && styles.confessToggleOn]}
                   >
                     <Nyang mood="angry" view="face" size={44} />
                     <View style={{ flex: 1, marginLeft: 8 }}>
                       <T style={{ fontSize: 16, color: editing.confession ? colors.red : colors.text }}>
-                        {editing.confession ? `${n} 양심고백 접수됐다냥!!` : `${n} 양심고백 할 거 있어?`}
+                        {editing.confession ? `${n} 냥심고백 접수됐다냥!!` : `${n} 냥심고백 할 거 있어?`}
                       </T>
                       <T style={{ fontSize: 12, color: colors.textSoft }}>
                         {editing.confession ? '누르면 취소할 수 있어' : '몰래 먹은 거라면 눌러서 라니한테 솔직하게!'}
@@ -317,8 +336,7 @@ export function DayEditor({ date, isToday = false }: Props) {
             multiline
           />
         </Card>
-      </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardAwareScrollView>
   );
 }
 

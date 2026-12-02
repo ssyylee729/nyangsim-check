@@ -10,7 +10,7 @@ const MESSAGES: Record<ReminderKey, { title: string; bodies: (n: string) => stri
   morning: {
     title: '라니의 아침 잔소리 🌅',
     bodies: (n) => [
-      `${n} 일어났어? 아침 꼭 챙겨 먹어야 돼냥! 🐱`,
+      `${n} 일어났어? 아침 꼭 챙겨 먹어야 된다냥! 🐱`,
       `건강 챙겨줘 ${n}! 오늘 아침은 뭐 먹을 거야?`,
       `${n} 오늘도 건강하게 가보자냥! 😼`,
     ],
@@ -19,7 +19,7 @@ const MESSAGES: Record<ReminderKey, { title: string; bodies: (n: string) => stri
     title: '라니의 점심 잔소리 🍚',
     bodies: (n) => [
       `${n} 점심 뭐 먹었는지 라니한테만 말해봐 😾`,
-      `${n} 밥은 먹었어? 먹었으면 라니한테 기록부터 해줘!`,
+      `${n} 밥은 먹었어? 먹었으면 라니한테 알려줘!`,
       `${n} 혹시 점심에 몰래 디저트 먹은 거 아니지...? 👀`,
     ],
   },
@@ -27,7 +27,7 @@ const MESSAGES: Record<ReminderKey, { title: string; bodies: (n: string) => stri
     title: '라니의 저녁 잔소리 🍽️',
     bodies: (n) => [
       `${n} 저녁 시간이야! 오늘 건강 잘 챙기고 있어? 😼`,
-      `${n} 오후 간식 먹었으면 지금 라니한테 양심고백 해봐 😾`,
+      `${n} 오후 간식 먹었으면 지금 라니한테 냥심고백 해봐 😾`,
       `${n} 저녁은 가볍게 먹기로 했잖아! 라니는 믿는다냥 🥗`,
     ],
   },

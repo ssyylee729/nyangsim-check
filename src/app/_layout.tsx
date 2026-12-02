@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Stack, router } from 'expo-router';
 import { SQLiteProvider } from 'expo-sqlite';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import * as Notifications from 'expo-notifications';
@@ -33,14 +34,16 @@ export default function RootLayout() {
   if (!fontsLoaded) return null;
 
   return (
-    <SQLiteProvider databaseName={DB_NAME} onInit={migrate}>
-      <PrefsProvider>
-        <StatusBar style="dark" />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="day/[date]" options={{ presentation: 'card' }} />
-        </Stack>
-      </PrefsProvider>
-    </SQLiteProvider>
+    <KeyboardProvider>
+      <SQLiteProvider databaseName={DB_NAME} onInit={migrate}>
+        <PrefsProvider>
+          <StatusBar style="dark" />
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="day/[date]" options={{ presentation: 'card' }} />
+          </Stack>
+        </PrefsProvider>
+      </SQLiteProvider>
+    </KeyboardProvider>
   );
 }

@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { Alert, Linking, Platform, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -44,7 +45,7 @@ export default function SettingsScreen() {
     }, [refresh]),
   );
 
-  const scrollRef = useRef<ScrollViewInstance>(null);
+  const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
   useTabReselect(() => {
     scrollRef.current?.scrollTo({ y: 0, animated: true });
     reload();
@@ -159,8 +160,7 @@ export default function SettingsScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+      <KeyboardAwareScrollView ref={scrollRef} bottomOffset={40} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <T style={{ fontSize: 26 }}>라니의 냥심체크 🐱</T>
 
           <View style={styles.hero}>
@@ -288,8 +288,7 @@ export default function SettingsScreen() {
               <Button label="불러오기" onPress={onImport} disabled={busy} style={{ flex: 1 }} color="#EFE4D3" textColor={colors.text} />
             </View>
           </Card>
-        </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAwareScrollView>
 
       <TimePickerModal
         visible={editing != null}
