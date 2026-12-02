@@ -2,18 +2,28 @@ import { useCallback, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
 import * as Notifications from 'expo-notifications';
 import * as Haptics from 'expo-haptics';
 import { Nyang } from '@/components/Nyang';
 import { TimePickerModal } from '@/components/TimePickerModal';
 import { Button, Card, Chip, SpeechBubble, T } from '@/components/ui';
 import { colors, formatTime, NICKNAME_MAX, NICKNAME_PRESETS, REMINDER_LABELS, type Reminder } from '@/lib/constants';
+import { exportBackup, pickBackup, restoreBackup } from '@/lib/backup';
 import { josa } from '@/lib/josa';
 import { NOTIFICATION_CHANNEL_ID, ensurePermission } from '@/lib/notifications';
 import { normalizeNickname, usePrefs } from '@/lib/prefs';
 
+/** 버튼 없는 안내창. 웹에서는 Alert 가 동작하지 않아 window.alert 를 쓴다. */
+function notify(title: string, message: string) {
+  if (Platform.OS === 'web') window.alert(`${title}\n${message}`);
+  else Alert.alert(title, message);
+}
+
 export default function SettingsScreen() {
-  const { nickname: n, setNickname, remindersEnabled: enabled, setRemindersEnabled, reminders, updateReminder } = usePrefs();
+  const { nickname: n, setNickname, remindersEnabled: enabled, setRemindersEnabled, reminders, updateReminder, reload } = usePrefs();
+  const db = useSQLiteContext();
+  const [busy, setBusy] = useState(false);
   const [permitted, setPermitted] = useState<boolean | null>(null);
   const isCustom = !NICKNAME_PRESETS.includes(n);
   const [customMode, setCustomMode] = useState(isCustom);
@@ -83,6 +93,57 @@ export default function SettingsScreen() {
       trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 3, channelId: NOTIFICATION_CHANNEL_ID },
     });
     Alert.alert('3초 뒤에 라니가 잔소리하러 갈게 🐾');
+  }
+
+  async function onExport() {
+    setBusy(true);
+    try {
+      const { meals, days } = await exportBackup(db);
+      if (Platform.OS === 'web') notify('백업 파일을 내려받았어 🐾', `끼니 ${meals}개 · 하루 기록 ${days}개`);
+    } catch (e) {
+      notify('앗, 내보내기에 실패했어', e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onImport() {
+    let picked: Awaited<ReturnType<typeof pickBackup>>;
+    try {
+      picked = await pickBackup();
+    } catch (e) {
+      notify('앗, 불러올 수 없어', e instanceof Error ? e.message : String(e));
+      return;
+    }
+    if (!picked) return;
+    const { backup, stats } = picked;
+    const when = backup.exportedAt.slice(0, 10);
+    const title = '이 백업으로 바꿀까?';
+    const message = `${when} 백업 · 끼니 ${stats.meals}개 · 하루 기록 ${stats.days}개\n\n지금 기록은 모두 이 백업으로 바뀌어. 되돌릴 수 없어!`;
+
+    const run = async () => {
+      setBusy(true);
+      try {
+        await restoreBackup(db, backup);
+        reload();
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        notify(`다 돌아왔어 ${n}! 🎉`, '라니가 기록을 전부 다시 챙겨놨다냥');
+      } catch (e) {
+        notify('앗, 불러오기에 실패했어', `기존 기록은 그대로야.\n${e instanceof Error ? e.message : String(e)}`);
+      } finally {
+        setBusy(false);
+      }
+    };
+
+    // react-native-web 의 Alert 는 버튼을 띄우지 못해서 웹에서는 브라우저 확인창을 쓴다.
+    if (Platform.OS === 'web') {
+      if (window.confirm(`${title}\n\n${message}`)) run();
+      return;
+    }
+    Alert.alert(title, message, [
+      { text: '아니야', style: 'cancel' },
+      { text: '불러올게', style: 'destructive', onPress: run },
+    ]);
   }
 
   const activeCount = reminders.filter((r) => r.enabled).length;
@@ -207,6 +268,18 @@ export default function SettingsScreen() {
               (앱을 지우면 기록도 같이 사라지니 조심해 {n})
             </T>
           </Card>
+
+          <Card>
+            <T style={{ fontSize: 18, marginBottom: 4 }}>💾 기록 백업</T>
+            <T style={{ fontSize: 14, color: colors.textSoft, lineHeight: 20 }}>
+              폰을 바꾸거나 앱을 지우기 전에 내보내 두면, 나중에 그 파일로 기록을 그대로 되살릴 수 있어.
+              카톡 나에게 보내기나 구글 드라이브에 저장해두면 좋다냥
+            </T>
+            <View style={styles.backupRow}>
+              <Button label="내보내기" onPress={onExport} disabled={busy} style={{ flex: 1 }} color={colors.orangeDark} />
+              <Button label="불러오기" onPress={onImport} disabled={busy} style={{ flex: 1 }} color="#EFE4D3" textColor={colors.text} />
+            </View>
+          </Card>
         </ScrollView>
       </KeyboardAvoidingView>
 
@@ -239,6 +312,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
+  backupRow: { flexDirection: 'row', gap: 10, marginTop: 14 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   times: { marginTop: 14, gap: 8 },
   timeRow: {

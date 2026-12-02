@@ -19,6 +19,8 @@ type Prefs = {
   updateReminder: (next: Reminder) => Promise<boolean>;
   /** 현재 설정대로 다시 예약 (권한이 없으면 false) */
   reschedule: () => Promise<boolean>;
+  /** DB 에서 설정을 다시 읽는다 (백업 불러오기 후) */
+  reload: () => void;
 };
 
 const PrefsContext = createContext<Prefs | null>(null);
@@ -50,6 +52,8 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
   const [nickname, setNicknameState] = useState(DEFAULT_NICKNAME);
   const [remindersEnabled, setEnabledState] = useState(true);
   const [reminders, setRemindersState] = useState<Reminder[]>(DEFAULT_REMINDERS);
+  const [loadCount, setLoadCount] = useState(0);
+  const reload = useCallback(() => setLoadCount((c) => c + 1), []);
 
   const apply = useCallback(
     async (enabled: boolean, list: Reminder[], name: string) => {
@@ -84,7 +88,7 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
     return () => {
       alive = false;
     };
-  }, [db, apply]);
+  }, [db, apply, loadCount]);
 
   const setNickname = useCallback(
     async (raw: string) => {
@@ -122,8 +126,8 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<Prefs>(
-    () => ({ nickname, remindersEnabled, reminders, setNickname, setRemindersEnabled, updateReminder, reschedule }),
-    [nickname, remindersEnabled, reminders, setNickname, setRemindersEnabled, updateReminder, reschedule],
+    () => ({ nickname, remindersEnabled, reminders, setNickname, setRemindersEnabled, updateReminder, reschedule, reload }),
+    [nickname, remindersEnabled, reminders, setNickname, setRemindersEnabled, updateReminder, reschedule, reload],
   );
 
   if (!loaded) return null;

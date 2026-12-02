@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputInstance } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import * as Haptics from 'expo-haptics';
@@ -18,7 +18,7 @@ import { colors, SCORES, SLOTS, scoreInfo, type Score, type Slot } from '@/lib/c
 import { formatKorean } from '@/lib/dates';
 import { useNickname } from '@/lib/prefs';
 import { Nyang } from './Nyang';
-import { Button, Card, SpeechBubble, T } from './ui';
+import { Card, SpeechBubble, T } from './ui';
 
 type Props = {
   date: string;
@@ -27,6 +27,11 @@ type Props = {
 };
 
 type Draft = { slot: Slot; id: number | null; text: string; confession: boolean };
+/** 지금 편집 중인 기록. 저장될 때마다 id 가 채워지므로 화면 state 와 별개로 ref 에 둔다. */
+type Session = Draft & { date: string; dirty: boolean };
+
+/** 타이핑이 멈추고 이만큼 지나면 자동 저장 */
+const AUTOSAVE_MS = 600;
 
 export function DayEditor({ date, isToday = false }: Props) {
   const db = useSQLiteContext();
@@ -35,6 +40,12 @@ export function DayEditor({ date, isToday = false }: Props) {
   const [day, setDay] = useState<DayRecord>({ date, score: null, memo: '' });
   const [draft, setDraft] = useState<Draft | null>(null);
   const [memo, setMemo] = useState('');
+  const session = useRef<Session | null>(null);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  /** 양심고백 토글을 누르는 동안 입력창 blur 로 편집기가 닫히지 않게 한다 (웹) */
+  const keepOpen = useRef(false);
+  const inputRef = useRef<TextInputInstance>(null);
 
   const load = useCallback(async () => {
     const [m, d] = await Promise.all([getMeals(db, date), getDay(db, date)]);
@@ -61,19 +72,92 @@ export function DayEditor({ date, isToday = false }: Props) {
 
   const mascotMood = info ? info.mood : confessionCount > 0 ? 'angry' : meals.length === 0 ? 'idle' : 'eating';
 
-  async function saveDraft() {
-    if (!draft) return;
-    const text = draft.text.trim();
-    if (!text) {
-      Alert.alert('앗', `${n} 먹은 걸 적어야 기록할 수 있어 🐱`);
-      return;
+  /** 저장은 한 줄로 세워서 순서대로 한다. 첫 저장에서 받은 id 로 다음부터는 수정만 한다. */
+  const persist = useCallback(
+    (s: Session) => {
+      saveQueue.current = saveQueue.current
+        .then(async () => {
+          if (!s.dirty) return;
+          const text = s.text.trim();
+          if (!text) return; // 빈 칸은 저장하지 않는다 (기존 기록은 그대로 남는다)
+          s.dirty = false;
+          if (s.id != null) await updateMeal(db, s.id, text, s.confession);
+          else {
+            s.id = await addMeal(db, s.date, s.slot, text, s.confession);
+            if (session.current === s) setDraft({ slot: s.slot, id: s.id, text: s.text, confession: s.confession });
+          }
+        })
+        .catch(() => {});
+      return saveQueue.current;
+    },
+    [db],
+  );
+
+  const flush = useCallback(() => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    return session.current ? persist(session.current) : saveQueue.current;
+  }, [persist]);
+
+  const closeEditor = useCallback(async () => {
+    const s = session.current;
+    if (!s) return;
+    await flush();
+    if (session.current === s) {
+      session.current = null;
+      setDraft(null);
     }
-    if (draft.id) await updateMeal(db, draft.id, text, draft.confession);
-    else await addMeal(db, date, draft.slot, text, draft.confession);
-    if (draft.confession) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
-    setDraft(null);
     await load();
+  }, [flush, load]);
+
+  function openEditor(next: Draft) {
+    if (session.current) closeEditor();
+    session.current = { ...next, date, dirty: false };
+    setDraft(next);
   }
+
+  function edit(patch: Partial<Draft>, immediate = false) {
+    const s = session.current;
+    if (!s) return;
+    Object.assign(s, patch, { dirty: true });
+    setDraft({ slot: s.slot, id: s.id, text: s.text, confession: s.confession });
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    if (immediate) persist(s);
+    else saveTimer.current = setTimeout(() => persist(s), AUTOSAVE_MS);
+  }
+
+  function toggleConfession() {
+    const s = session.current;
+    keepOpen.current = false;
+    if (!s) return;
+    if (!s.confession) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+    edit({ confession: !s.confession }, true);
+    inputRef.current?.focus();
+  }
+
+  function onInputBlur() {
+    if (keepOpen.current) return;
+    closeEditor();
+  }
+
+  // 키보드를 내리면(안드로이드 뒤로가기 등) 편집을 마친 걸로 본다.
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const sub = Keyboard.addListener('keyboardDidHide', () => {
+      if (!keepOpen.current) closeEditor();
+    });
+    return () => sub.remove();
+  }, [closeEditor]);
+
+  // 다른 탭으로 가거나 화면이 사라질 때 남은 내용을 저장하고 닫는다.
+  useFocusEffect(
+    useCallback(() => {
+      return () => {
+        closeEditor();
+      };
+    }, [closeEditor]),
+  );
 
   function confirmDelete(meal: Meal) {
     Alert.alert(`지울 거야 ${n}?`, `"${meal.text}" 기록을 지울게.`, [
@@ -119,7 +203,7 @@ export function DayEditor({ date, isToday = false }: Props) {
                 </View>
                 {/* 입력 중에도 버튼 자리는 유지해서 헤더 레이아웃이 바뀌지 않게 한다 */}
                 <Pressable
-                  onPress={() => setDraft({ slot: slot.key, id: null, text: '', confession: false })}
+                  onPress={() => openEditor({ slot: slot.key, id: null, text: '', confession: false })}
                   style={[styles.addBtn, editing && styles.hidden]}
                   disabled={!!editing}
                   hitSlop={8}
@@ -136,7 +220,7 @@ export function DayEditor({ date, isToday = false }: Props) {
                 editing?.id === meal.id ? null : (
                   <Pressable
                     key={meal.id}
-                    onPress={() => setDraft({ slot: slot.key, id: meal.id, text: meal.text, confession: meal.confession })}
+                    onPress={() => openEditor({ slot: slot.key, id: meal.id, text: meal.text, confession: meal.confession })}
                     onLongPress={() => confirmDelete(meal)}
                     style={[styles.mealRow, meal.confession && styles.mealConfession]}
                   >
@@ -152,8 +236,10 @@ export function DayEditor({ date, isToday = false }: Props) {
               {editing && (
                 <View style={{ marginTop: 10 }}>
                   <TextInput
+                    ref={inputRef}
                     value={editing.text}
-                    onChangeText={(text) => setDraft({ ...editing, text })}
+                    onChangeText={(text) => edit({ text })}
+                    onBlur={onInputBlur}
                     placeholder="예) 김치찌개, 공기밥 반 공기"
                     placeholderTextColor={colors.textSoft}
                     style={styles.input}
@@ -161,7 +247,9 @@ export function DayEditor({ date, isToday = false }: Props) {
                     multiline
                   />
                   <Pressable
-                    onPress={() => setDraft({ ...editing, confession: !editing.confession })}
+                    onPressIn={() => (keepOpen.current = true)}
+                    onPressOut={() => setTimeout(() => (keepOpen.current = false), 300)}
+                    onPress={toggleConfession}
                     style={[styles.confessToggle, editing.confession && styles.confessToggleOn]}
                   >
                     <Nyang mood="angry" view="face" size={44} />
@@ -175,10 +263,9 @@ export function DayEditor({ date, isToday = false }: Props) {
                     </View>
                     <T style={{ fontSize: 22 }}>{editing.confession ? '🔥' : '🙀'}</T>
                   </Pressable>
-                  <View style={styles.row}>
-                    <Button label="취소" color="#EFE4D3" textColor={colors.text} onPress={() => setDraft(null)} style={{ flex: 1 }} />
-                    <Button label={editing.id ? '수정' : '기록하기'} onPress={saveDraft} style={{ flex: 2 }} />
-                  </View>
+                  <T style={{ color: colors.textSoft, fontSize: 12, marginTop: 8 }}>
+                    적으면 라니가 알아서 저장해둘게 🐾 다 썼으면 바깥을 눌러줘
+                  </T>
                 </View>
               )}
             </Card>

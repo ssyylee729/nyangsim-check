@@ -1,8 +1,12 @@
-import type { SQLiteDatabase } from 'expo-sqlite';
+import { Platform } from 'react-native';
+import { deleteDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 import type { Score, Slot } from '@/lib/constants';
 import { addDays, weekDays } from '@/lib/dates';
 
-export const DB_NAME = 'yangsim.db';
+export const DB_NAME = 'nyangsim.db';
+/** 이름을 바꾸기 전에 쓰던 DB 파일. 처음 한 번만 새 DB 로 옮겨 담는다. */
+const LEGACY_DB_NAME = 'yangsim.db';
+const TABLES = ['meals', 'days', 'weekly_reviews', 'settings'] as const;
 
 export type Meal = {
   id: number;
@@ -60,6 +64,31 @@ export async function migrate(db: SQLiteDatabase) {
       value TEXT NOT NULL
     );
   `);
+  await importLegacyDb(db).catch(() => {});
+}
+
+/** 예전 이름(yangsim.db)에 쌓인 기록을 새 DB 로 옮기고 옛 파일은 지운다. 새 DB 가 비어 있을 때만 한다. */
+async function importLegacyDb(db: SQLiteDatabase) {
+  if (Platform.OS === 'web') return;
+  for (const t of TABLES) {
+    if (await db.getFirstAsync(`SELECT 1 FROM ${t} LIMIT 1`)) return;
+  }
+  const legacyPath = db.databasePath.replace(/[^/]+$/, LEGACY_DB_NAME);
+  if (legacyPath === db.databasePath) return;
+  await db.execAsync(`ATTACH DATABASE '${legacyPath.replace(/'/g, "''")}' AS legacy`);
+  try {
+    const found = await db.getAllAsync<{ name: string }>("SELECT name FROM legacy.sqlite_master WHERE type = 'table'");
+    const names = new Set(found.map((r) => r.name));
+    await db.withTransactionAsync(async () => {
+      for (const t of TABLES) {
+        if (names.has(t)) await db.execAsync(`INSERT OR IGNORE INTO main.${t} SELECT * FROM legacy.${t}`);
+      }
+    });
+  } finally {
+    await db.execAsync('DETACH DATABASE legacy');
+  }
+  // ATTACH 가 빈 파일을 만들었을 수도 있으니 옮긴 뒤에는 항상 정리한다.
+  await deleteDatabaseAsync(LEGACY_DB_NAME).catch(() => {});
 }
 
 type MealRow = { id: number; date: string; slot: string; text: string; confession: number };
@@ -86,8 +115,9 @@ export async function getMealsInRange(db: SQLiteDatabase, from: string, to: stri
   return rows.map(toMeal);
 }
 
+/** 새로 만든 기록의 id 를 돌려준다 */
 export async function addMeal(db: SQLiteDatabase, date: string, slot: Slot, text: string, confession: boolean) {
-  await db.runAsync(
+  const result = await db.runAsync(
     'INSERT INTO meals (date, slot, text, confession, created_at) VALUES (?, ?, ?, ?, ?)',
     date,
     slot,
@@ -95,6 +125,7 @@ export async function addMeal(db: SQLiteDatabase, date: string, slot: Slot, text
     confession ? 1 : 0,
     Date.now(),
   );
+  return result.lastInsertRowId;
 }
 
 export async function updateMeal(db: SQLiteDatabase, id: number, text: string, confession: boolean) {

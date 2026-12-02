@@ -45,9 +45,10 @@
           "icon": "./assets/notification-icon.png",
           "color": "#F2A04E"
         }
-      ]
+      ],
+      "expo-sharing"
     ],
-    "scheme": "yangsimcheck",
+    "scheme": "nyangsimcheck",
     "extra": {
       "router": {
         "asyncRoutes": {

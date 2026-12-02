@@ -2,7 +2,9 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import type { Reminder, ReminderKey } from '@/lib/constants';
 
-const CHANNEL_ID = 'yangsim-daily';
+const CHANNEL_ID = 'nyangsim-daily';
+/** 이름을 바꾸기 전 채널. 설정 화면에 중복으로 남지 않게 지운다. */
+const LEGACY_CHANNEL_ID = 'yangsim-daily';
 
 const MESSAGES: Record<ReminderKey, { title: string; bodies: (n: string) => string[] }> = {
   morning: {
@@ -57,6 +59,7 @@ export const NOTIFICATION_CHANNEL_ID = CHANNEL_ID;
 /** Android 13+ 에서는 알림 채널이 먼저 있어야 권한 요청 팝업이 뜬다. */
 async function ensureAndroidChannel() {
   if (Platform.OS !== 'android') return;
+  await Notifications.deleteNotificationChannelAsync(LEGACY_CHANNEL_ID).catch(() => {});
   await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
     name: '라니의 잔소리 알림',
     // eslint-disable-next-line import/namespace -- `export *` 로 내보내는 enum 을 린트가 추적하지 못함

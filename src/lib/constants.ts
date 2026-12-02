@@ -27,7 +27,7 @@ export const NICKNAME_MAX = 10;
 export const NICKNAME_PRESETS = ['엄마', '아빠', '누나', '형', '이모', '삼촌', '집사'];
 
 export const SLOTS: { key: Slot; label: string; emoji: string; hint: (n: string) => string }[] = [
-  { key: 'morning', label: '오전', emoji: '🌅', hint: (n) => `${n}, 아침은 먹었어? 굶으면 안 돼!` },
+  { key: 'morning', label: '아침', emoji: '🌅', hint: (n) => `${n}, 아침은 먹었어? 굶으면 안 돼!` },
   { key: 'lunch', label: '점심', emoji: '🍚', hint: () => '점심 뭐 챙겨 먹었어?' },
   { key: 'afternoon', label: '오후', emoji: '☕', hint: (n) => `${n} 오후 간식 먹었으면 라니한테만 살짝 말해봐` },
   { key: 'dinner', label: '저녁', emoji: '🍽️', hint: (n) => `${n} 저녁은 꼭 챙겨 먹어야 돼! 건강하게!` },
