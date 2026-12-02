@@ -49,7 +49,7 @@ export function DayEditor({ date, isToday = false }: Props) {
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
   /**
    * 입력창에서 포커스가 빠지면 바로 닫지 않고 잠깐 기다린다.
-   * 웹에서는 양심고백 토글의 onPressIn 이 blur 보다 50ms 늦게 와서, 바로 닫으면 토글이 사라져 눌리지 않는다.
+   * 웹에서는 냥심고백 토글의 onPressIn 이 blur 보다 50ms 늦게 와서, 바로 닫으면 토글이 사라져 눌리지 않는다.
    */
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inputRef = useRef<TextInputInstance>(null);
@@ -207,7 +207,7 @@ export function DayEditor({ date, isToday = false }: Props) {
     await load();
   }
 
-  // bottomOffset: 입력창 아래 양심고백 버튼까지 키보드 위에 보이도록 여유를 둔다
+  // bottomOffset: 입력창 아래 냥심고백 버튼까지 키보드 위에 보이도록 여유를 둔다
   return (
     <KeyboardAwareScrollView ref={scrollRef} bottomOffset={120} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={styles.hero}>

@@ -28,24 +28,25 @@ const QUESTIONS: Question[] = [
   { key: 'body', emoji: '🪞', title: '눈바디는 어때?', options: ['눈에 띄게 좋아짐', '비슷함', '좀 쪘다...'] },
 ];
 
-/** 주간 평균 점수와 양심고백 수를 함께 보고 라니의 한마디를 고른다. */
-function weekCheer(n: string, avg: number | null, confessions: number): string {
-  if (avg == null) return `${n}, 이 주는 아직 점수가 없어.`;
-  const head = `이번 주 평균 ${avg.toFixed(1)}점.`;
+/** 주간 평균 점수와 냥심고백 수를 함께 보고 라니의 한마디를 고른다. */
+function weekCheer(n: string, avg: number | null, confessions: number, isThisWeek: boolean): string {
+  const when = isThisWeek ? '이번 주' : '이 주';
+  if (avg == null) return `${n}, ${when}는 아직 점수가 없어.`;
+  const head = `${when} 평균 ${avg.toFixed(1)}점.`;
   const tier = scoreFromAverage(avg).key;
   if (tier === 'praise') {
     return confessions === 0
-      ? `${head} 양심고백도 0건! ${n} 이번 주 완전 대단해 ✨`
-      : `${head} 점수는 좋은데 양심고백이 ${confessions}번 있었어 😾 그래도 잘했어!`;
+      ? `${head} 냥심고백도 0건! ${n} ${when} 완전 대단해 ✨`
+      : `${head} 점수는 좋은데 냥심고백이 ${confessions}번 있었어 😾 그래도 잘했어!`;
   }
   if (tier === 'soso') {
     return confessions === 0
-      ? `${head} 양심고백 0건은 잘했어! 다음 주엔 점수도 조금 더 올려보자냥`
-      : `${head} 양심고백이 ${confessions}번... 다음 주엔 조금만 더 참아보자 😾`;
+      ? `${head} 냥심고백 0건은 잘했어! 다음 주엔 점수도 조금 더 올려보자냥`
+      : `${head} 냥심고백이 ${confessions}번... 다음 주엔 조금만 더 참아보자 😾`;
   }
   return confessions === 0
-    ? `${head} 양심고백은 없었지만 점수가 좀 아쉬워. 다음 주엔 라니랑 같이 힘내자 💪`
-    : `${head} 양심고백도 ${confessions}번이나... 괜찮아 ${n}, 다음 주에 다시 해보자 💪`;
+    ? `${head} 냥심고백은 없었지만 점수가 좀 아쉬워. 다음 주엔 라니랑 같이 힘내자 💪`
+    : `${head} 냥심고백도 ${confessions}번이나... 괜찮아 ${n}, 다음 주에 다시 해보자 💪`;
 }
 
 export default function WeekScreen() {
@@ -133,7 +134,7 @@ export default function WeekScreen() {
           <View style={styles.hero}>
             <Nyang mood={face?.mood ?? 'idle'} size={92} />
             <SpeechBubble style={{ marginLeft: 14, flex: 1 }}>
-              {weekCheer(n, avg, totalConfession)}
+              {weekCheer(n, avg, totalConfession, weekStart === thisWeek)}
             </SpeechBubble>
           </View>
 

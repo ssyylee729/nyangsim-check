@@ -74,7 +74,10 @@ export function Chip({
 export function SpeechBubble({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return (
     <View style={[styles.bubble, style]}>
-      <T style={{ fontSize: 15, lineHeight: 21 }}>{children}</T>
+      {/* 안드로이드는 글자 내용이 바뀌어도 이전 크기로 그려 잘리는 경우가 있어, 문구가 바뀌면 새로 그린다 */}
+      <T key={typeof children === 'string' ? children : undefined} style={{ fontSize: 15, lineHeight: 21 }}>
+        {children}
+      </T>
       <View style={styles.bubbleTail} />
     </View>
   );

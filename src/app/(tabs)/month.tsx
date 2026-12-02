@@ -58,6 +58,8 @@ export default function MonthScreen() {
     ? monthScores.reduce((sum, s) => sum + (scoreInfo(s)?.value ?? 0), 0) / monthScores.length
     : null;
   const monthFace = monthAvg != null ? scoreFromAverage(monthAvg) : null;
+  const isThisMonth = year === now.getFullYear() && month === now.getMonth();
+  const monthName = isThisMonth ? '이번 달' : `${month + 1}월`;
 
   return (
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
@@ -78,8 +80,10 @@ export default function MonthScreen() {
           <Nyang mood={monthFace?.mood ?? 'idle'} size={92} />
           <SpeechBubble style={{ marginLeft: 14, flex: 1 }}>
             {monthAvg == null
-              ? `${n} 아직 점수가 없어. 오늘부터 건강하게 하나씩 채워보자냥!`
-              : `${n} 이번 달 평균은 ${monthAvg.toFixed(1)}점이야. ${
+              ? isThisMonth
+                ? `${n} 아직 점수가 없어. 오늘부터 건강하게 하나씩 채워보자냥!`
+                : `${n}, ${monthName}은 점수가 없어.`
+              : `${n} ${monthName} 평균은 ${monthAvg.toFixed(1)}점이야. ${
                   monthAvg >= 2.5 ? `건강 잘 챙기고 있네, ${n} 최고! 🎉` : monthAvg >= 1.75 ? `조금만 더 건강 챙겨줘 ${n}!` : `${n} 반성 모드... 라니랑 같이 다시 해보자 💪`
                 }`}
           </SpeechBubble>

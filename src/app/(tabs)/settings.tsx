@@ -272,7 +272,7 @@ export default function SettingsScreen() {
           <Card>
             <T style={{ fontSize: 18, marginBottom: 4 }}>🔒 내 기록은 내 폰에만</T>
             <T style={{ fontSize: 14, color: colors.textSoft, lineHeight: 20 }}>
-              {josa(n, '이/가')} 먹은 기록, 점수, 총평은 모두 이 기기 안에만 저장돼. 서버로 보내지 않으니 안심하고 라니한테만 양심고백 해도 된다냥!
+              {josa(n, '이/가')} 먹은 기록, 점수, 총평은 모두 이 기기 안에만 저장돼. 서버로 보내지 않으니 안심하고 라니한테만 냥심고백 해도 된다냥!
               (앱을 지우면 기록도 같이 사라지니 조심해 {n})
             </T>
           </Card>
