@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputInstance } from 'react-native';
+import { Alert, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance, type TextInputInstance } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import * as Haptics from 'expo-haptics';
@@ -17,6 +17,7 @@ import {
 import { colors, SCORES, SLOTS, scoreInfo, type Score, type Slot } from '@/lib/constants';
 import { formatKorean } from '@/lib/dates';
 import { useNickname } from '@/lib/prefs';
+import { useTabReselect } from '@/hooks/useTabReselect';
 import { Nyang } from './Nyang';
 import { Card, SpeechBubble, T } from './ui';
 
@@ -46,6 +47,7 @@ export function DayEditor({ date, isToday = false }: Props) {
   /** 양심고백 토글을 누르는 동안 입력창 blur 로 편집기가 닫히지 않게 한다 (웹) */
   const keepOpen = useRef(false);
   const inputRef = useRef<TextInputInstance>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
   const load = useCallback(async () => {
     const [m, d] = await Promise.all([getMeals(db, date), getDay(db, date)]);
@@ -150,6 +152,13 @@ export function DayEditor({ date, isToday = false }: Props) {
     return () => sub.remove();
   }, [closeEditor]);
 
+  // 오늘 탭을 한 번 더 누르면 맨 위로 올리고 다시 읽는다 (쓰던 기록은 저장하고 닫는다).
+  useTabReselect(() => {
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
+    if (session.current) closeEditor();
+    else load().catch(() => {});
+  }, isToday);
+
   // 다른 탭으로 가거나 화면이 사라질 때 남은 내용을 저장하고 닫는다.
   useFocusEffect(
     useCallback(() => {
@@ -182,7 +191,7 @@ export function DayEditor({ date, isToday = false }: Props) {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={styles.hero}>
           <Nyang mood={mascotMood} size={isToday ? 112 : 92} />
           <SpeechBubble style={{ marginLeft: 14, flex: 1 }}>{greeting}</SpeechBubble>

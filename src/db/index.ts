@@ -23,6 +23,7 @@ export type DayRecord = {
 };
 
 export type WeeklyAnswers = {
+  eating: string | null;
   drink: string | null;
   workout: string | null;
   snack: string | null;
@@ -35,7 +36,7 @@ export type WeeklyReview = {
   summary: string;
 };
 
-export const EMPTY_ANSWERS: WeeklyAnswers = { drink: null, workout: null, snack: null, body: null };
+export const EMPTY_ANSWERS: WeeklyAnswers = { eating: null, drink: null, workout: null, snack: null, body: null };
 
 export async function migrate(db: SQLiteDatabase) {
   await db.execAsync(`

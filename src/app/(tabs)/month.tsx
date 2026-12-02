@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -9,6 +9,7 @@ import { getWeekSummary, type WeekSummary } from '@/db';
 import { colors, SCORES, scoreFromAverage, scoreInfo } from '@/lib/constants';
 import { DOW_LABELS, todayKey, weekLabel, weeksOfMonth } from '@/lib/dates';
 import { useNickname } from '@/lib/prefs';
+import { useTabReselect } from '@/hooks/useTabReselect';
 
 function weekAverage(w: WeekSummary): number | null {
   const vals = w.days.map((d) => scoreInfo(w.scores[d])?.value).filter((v): v is number => v != null);
@@ -36,6 +37,12 @@ export default function MonthScreen() {
     }, [load]),
   );
 
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  useTabReselect(() => {
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
+    load().catch(() => {});
+  });
+
   function shift(delta: number) {
     const d = new Date(year, month + delta, 1);
     setYear(d.getFullYear());
@@ -54,7 +61,7 @@ export default function MonthScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll}>
         <View style={styles.titleRow}>
           <Pressable onPress={() => shift(-1)} hitSlop={12} style={styles.arrow}>
             <T style={{ fontSize: 20 }}>‹</T>

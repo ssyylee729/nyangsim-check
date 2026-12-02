@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { Alert, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -9,6 +9,7 @@ import { Nyang } from '@/components/Nyang';
 import { TimePickerModal } from '@/components/TimePickerModal';
 import { Button, Card, Chip, SpeechBubble, T } from '@/components/ui';
 import { colors, formatTime, NICKNAME_MAX, NICKNAME_PRESETS, REMINDER_LABELS, type Reminder } from '@/lib/constants';
+import { useTabReselect } from '@/hooks/useTabReselect';
 import { exportBackup, pickBackup, restoreBackup } from '@/lib/backup';
 import { josa } from '@/lib/josa';
 import { NOTIFICATION_CHANNEL_ID, ensurePermission } from '@/lib/notifications';
@@ -42,6 +43,13 @@ export default function SettingsScreen() {
       refresh().catch(() => {});
     }, [refresh]),
   );
+
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  useTabReselect(() => {
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
+    reload();
+    refresh().catch(() => {});
+  });
 
   function alertNoPermission() {
     Alert.alert(`${n}, 알림이 꺼져 있어`, '기기 설정에서 알림을 허용해줘야 라니가 잔소리하러 갈 수 있어', [
@@ -152,7 +160,7 @@ export default function SettingsScreen() {
   return (
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <T style={{ fontSize: 26 }}>라니의 냥심체크 🐱</T>
 
           <View style={styles.hero}>

@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -10,6 +10,7 @@ import { EMPTY_ANSWERS, getWeekSummary, getWeeklyReview, saveWeeklyReview, type 
 import { colors, scoreFromAverage, scoreInfo } from '@/lib/constants';
 import { addDays, DOW_LABELS, todayKey, weekLabel, weekRangeLabel, weekStartOf } from '@/lib/dates';
 import { useNickname } from '@/lib/prefs';
+import { useTabReselect } from '@/hooks/useTabReselect';
 
 type Question = {
   key: keyof WeeklyAnswers;
@@ -19,11 +20,32 @@ type Question = {
 };
 
 const QUESTIONS: Question[] = [
+  { key: 'eating', emoji: '🥗', title: '전반적으로 건강하게 먹었냐옹?', options: ['건강하게 잘 먹음', '반반이었다', '잘 못 챙김'] },
   { key: 'drink', emoji: '🍺', title: '혼술 했냐옹?', options: ['한 번도 안 함', '1~2번', '3번 이상'] },
   { key: 'workout', emoji: '🏃', title: '운동은 잘 갔냐옹?', options: ['목표 달성', '반은 갔다', '거의 못 감'] },
   { key: 'snack', emoji: '🍪', title: '군것질 잘 참았냐옹?', options: ['완벽하게 참음', '조금 먹음', '많이 먹음'] },
   { key: 'body', emoji: '🪞', title: '눈바디는 어때?', options: ['눈에 띄게 좋아짐', '비슷함', '좀 쪘다...'] },
 ];
+
+/** 주간 평균 점수와 양심고백 수를 함께 보고 라니의 한마디를 고른다. */
+function weekCheer(n: string, avg: number | null, confessions: number): string {
+  if (avg == null) return `${n}, 이 주는 아직 점수가 없어.`;
+  const head = `이번 주 평균 ${avg.toFixed(1)}점.`;
+  const tier = scoreFromAverage(avg).key;
+  if (tier === 'praise') {
+    return confessions === 0
+      ? `${head} 양심고백도 0건! ${n} 이번 주 완전 대단해 ✨`
+      : `${head} 점수는 좋은데 양심고백이 ${confessions}번 있었어 😾 그래도 잘했어!`;
+  }
+  if (tier === 'soso') {
+    return confessions === 0
+      ? `${head} 양심고백 0건은 잘했어! 다음 주엔 점수도 조금 더 올려보자냥`
+      : `${head} 양심고백이 ${confessions}번... 다음 주엔 조금만 더 참아보자 😾`;
+  }
+  return confessions === 0
+    ? `${head} 양심고백은 없었지만 점수가 좀 아쉬워. 다음 주엔 라니랑 같이 힘내자 💪`
+    : `${head} 양심고백도 ${confessions}번이나... 괜찮아 ${n}, 다음 주에 다시 해보자 💪`;
+}
 
 export default function WeekScreen() {
   const db = useSQLiteContext();
@@ -57,6 +79,13 @@ export default function WeekScreen() {
     }, [load]),
   );
 
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  useTabReselect(() => {
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
+    // 저장 안 한 총평이 있으면 날아가지 않게 다시 읽지 않는다.
+    if (!dirty) load().catch(() => {});
+  });
+
   async function save() {
     await saveWeeklyReview(db, { weekStart, answers, summary: text.trim() });
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
@@ -84,7 +113,7 @@ export default function WeekScreen() {
   return (
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <View style={styles.titleRow}>
             <Pressable onPress={() => shift(-1)} hitSlop={12} style={styles.arrow}>
               <T style={{ fontSize: 20 }}>‹</T>
@@ -104,11 +133,7 @@ export default function WeekScreen() {
           <View style={styles.hero}>
             <Nyang mood={face?.mood ?? 'idle'} size={92} />
             <SpeechBubble style={{ marginLeft: 14, flex: 1 }}>
-              {avg == null
-                ? `${n}, 이 주는 아직 점수가 없어.`
-                : `이번 주 평균 ${avg.toFixed(1)}점! ${
-                    totalConfession > 0 ? `${n} 양심고백이 ${totalConfession}번이나 있었어 😾` : `양심고백 0건, ${n} 대단해! ✨`
-                  }`}
+              {weekCheer(n, avg, totalConfession)}
             </SpeechBubble>
           </View>
 
