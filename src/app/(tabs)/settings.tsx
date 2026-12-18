@@ -10,12 +10,12 @@ import { HabitSettings } from '@/components/HabitSettings';
 import { Nyang } from '@/components/Nyang';
 import { TimePickerModal } from '@/components/TimePickerModal';
 import { Button, Card, Chip, SpeechBubble, T } from '@/components/ui';
-import { colors, formatTime, NICKNAME_MAX, NICKNAME_PRESETS, REMINDER_LABELS, type Reminder } from '@/lib/constants';
+import { formatTime, NICKNAME_MAX, NICKNAME_PRESETS, REMINDER_LABELS, THEMES, type Palette, type Reminder, type ThemeKey } from '@/lib/constants';
 import { useTabReselect } from '@/hooks/useTabReselect';
 import { exportBackup, pickBackup, restoreBackup } from '@/lib/backup';
 import { josa } from '@/lib/josa';
 import { NOTIFICATION_CHANNEL_ID, ensurePermission } from '@/lib/notifications';
-import { normalizeNickname, usePrefs } from '@/lib/prefs';
+import { normalizeNickname, usePrefs, useThemed } from '@/lib/prefs';
 
 /** 버튼 없는 안내창. 웹에서는 Alert 가 동작하지 않아 window.alert 를 쓴다. */
 function notify(title: string, message: string) {
@@ -24,7 +24,8 @@ function notify(title: string, message: string) {
 }
 
 export default function SettingsScreen() {
-  const { nickname: n, setNickname, remindersEnabled: enabled, setRemindersEnabled, reminders, updateReminder, reload } = usePrefs();
+  const { colors, styles } = useThemed(makeStyles);
+  const { nickname: n, setNickname, theme, setTheme, remindersEnabled: enabled, setRemindersEnabled, reminders, updateReminder, reload } = usePrefs();
   const db = useSQLiteContext();
   const [busy, setBusy] = useState(false);
   const [permitted, setPermitted] = useState<boolean | null>(null);
@@ -230,7 +231,7 @@ export default function SettingsScreen() {
               <Switch
                 value={enabled}
                 onValueChange={toggle}
-                trackColor={{ true: colors.orange, false: '#E5D8C5' }}
+                trackColor={{ true: colors.accent, false: colors.switchOff }}
                 thumbColor="#fff"
               />
             </View>
@@ -246,7 +247,7 @@ export default function SettingsScreen() {
                       hitSlop={6}
                       style={[styles.timeBtn, !r.enabled && { opacity: 0.5 }]}
                     >
-                      <T style={{ fontSize: 20, color: on ? colors.orangeDark : colors.textSoft }}>{formatTime(r.hour, r.minute)}</T>
+                      <T style={{ fontSize: 20, color: on ? colors.accentDark : colors.textSoft }}>{formatTime(r.hour, r.minute)}</T>
                       <T style={{ fontSize: 12, color: colors.textSoft }}>✎</T>
                     </Pressable>
                     <T style={{ fontSize: 15, color: r.enabled ? colors.text : colors.textSoft, flex: 1 }}>{REMINDER_LABELS[r.key]}</T>
@@ -254,7 +255,7 @@ export default function SettingsScreen() {
                       disabled={!enabled}
                       value={r.enabled}
                       onValueChange={(v) => saveReminder({ ...r, enabled: v })}
-                      trackColor={{ true: colors.orange, false: '#E5D8C5' }}
+                      trackColor={{ true: colors.accent, false: colors.switchOff }}
                       thumbColor="#fff"
                     />
                   </View>
@@ -267,7 +268,32 @@ export default function SettingsScreen() {
                 {n}, 알림 권한이 없어서 라니가 잔소리를 못 해. 기기 설정에서 허용해줘!
               </T>
             )}
-            {Platform.OS !== 'web' && <Button label="테스트 알림 받아보기" onPress={sendTest} style={{ marginTop: 14 }} color={colors.orangeDark} />}
+            {Platform.OS !== 'web' && <Button label="테스트 알림 받아보기" onPress={sendTest} style={{ marginTop: 14 }} color={colors.accentDark} />}
+          </Card>
+
+          <Card>
+            <T style={{ fontSize: 18 }}>🎨 앱 색깔</T>
+            <View style={styles.themes}>
+              {(Object.keys(THEMES) as ThemeKey[]).map((key) => {
+                const t = THEMES[key];
+                const on = key === theme;
+                return (
+                  <Pressable
+                    key={key}
+                    onPress={() => {
+                      Haptics.selectionAsync().catch(() => {});
+                      setTheme(key).catch(() => {});
+                    }}
+                    style={styles.themeItem}
+                  >
+                    <View style={[styles.swatch, { backgroundColor: t.colors.bg, borderColor: on ? t.colors.accentDark : t.colors.line }]}>
+                      <View style={[styles.swatchDot, { backgroundColor: t.colors.accent }]} />
+                    </View>
+                    <T style={{ fontSize: 13, color: on ? colors.text : colors.textSoft }}>{t.label}</T>
+                  </Pressable>
+                );
+              })}
+            </View>
           </Card>
 
           <Card>
@@ -285,8 +311,8 @@ export default function SettingsScreen() {
               카톡 나에게 보내기나 구글 드라이브에 저장해두면 좋다냥
             </T>
             <View style={styles.backupRow}>
-              <Button label="내보내기" onPress={onExport} disabled={busy} style={{ flex: 1 }} color={colors.orangeDark} />
-              <Button label="불러오기" onPress={onImport} disabled={busy} style={{ flex: 1 }} color="#EFE4D3" textColor={colors.text} />
+              <Button label="내보내기" onPress={onExport} disabled={busy} style={{ flex: 1 }} color={colors.accentDark} />
+              <Button label="불러오기" onPress={onImport} disabled={busy} style={{ flex: 1 }} color={colors.neutralBtn} textColor={colors.text} />
             </View>
           </Card>
       </KeyboardAwareScrollView>
@@ -303,7 +329,7 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   scroll: { padding: 16, paddingBottom: 48, gap: 14 },
   hero: { flexDirection: 'row', alignItems: 'center' },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -313,13 +339,17 @@ const styles = StyleSheet.create({
     fontFamily: 'Jua_400Regular',
     fontSize: 18,
     color: colors.text,
-    backgroundColor: '#FFFBF4',
+    backgroundColor: colors.field,
     borderWidth: 2,
     borderColor: colors.line,
     borderRadius: 14,
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
+  themes: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 },
+  themeItem: { alignItems: 'center', gap: 6, flex: 1 },
+  swatch: { width: 48, height: 48, borderRadius: 24, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
+  swatchDot: { width: 24, height: 24, borderRadius: 12 },
   backupRow: { flexDirection: 'row', gap: 10, marginTop: 14 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   times: { marginTop: 14, gap: 8 },
@@ -327,7 +357,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: '#FFFBF4',
+    backgroundColor: colors.field,
     borderRadius: 14,
     borderWidth: 1.5,
     borderColor: colors.line,

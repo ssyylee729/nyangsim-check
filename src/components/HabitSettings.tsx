@@ -4,8 +4,8 @@ import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import * as Haptics from 'expo-haptics';
 import { addHabit, deleteHabit, getHabits, updateHabit, type Habit } from '@/db';
-import { colors, HABIT_EMOJIS, HABIT_MAX, HABIT_NAME_MAX } from '@/lib/constants';
-import { useNickname } from '@/lib/prefs';
+import { HABIT_EMOJIS, HABIT_MAX, HABIT_NAME_MAX, type Palette } from '@/lib/constants';
+import { useNickname, useThemed } from '@/lib/prefs';
 import { Button, Card, T } from './ui';
 
 /** 편집 중인 습관. id 가 null 이면 새로 만드는 중 */
@@ -24,6 +24,7 @@ function confirmAsk(title: string, message: string, okLabel: string, onOk: () =>
 }
 
 export function HabitSettings() {
+  const { colors, styles } = useThemed(makeStyles);
   const db = useSQLiteContext();
   const n = useNickname();
   const [habits, setHabits] = useState<Habit[]>([]);
@@ -112,7 +113,7 @@ export function HabitSettings() {
             style={styles.input}
           />
           <View style={styles.formButtons}>
-            <Button label="취소" onPress={() => setDraft(null)} color="#EFE4D3" textColor={colors.text} style={{ flex: 1 }} />
+            <Button label="취소" onPress={() => setDraft(null)} color={colors.neutralBtn} textColor={colors.text} style={{ flex: 1 }} />
             {draft.id != null && (
               <Button
                 label="삭제"
@@ -130,7 +131,7 @@ export function HabitSettings() {
           label={full ? `최대 ${HABIT_MAX}개까지만 만들 수 있어` : '＋ 습관 추가'}
           onPress={() => setDraft({ id: null, name: '', emoji: HABIT_EMOJIS[0] })}
           disabled={full}
-          color={colors.orangeDark}
+          color={colors.accentDark}
           style={{ marginTop: 12 }}
         />
       )}
@@ -138,21 +139,21 @@ export function HabitSettings() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center' },
   list: { gap: 8, marginTop: 12 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: '#FFFBF4',
+    backgroundColor: colors.field,
     borderRadius: 14,
     borderWidth: 1.5,
     borderColor: colors.line,
     paddingVertical: 9,
     paddingHorizontal: 12,
   },
-  rowEditing: { borderColor: colors.orange, backgroundColor: colors.yellowSoft },
+  rowEditing: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
   form: { marginTop: 12, gap: 10 },
   emojis: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   emoji: {
@@ -165,12 +166,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  emojiOn: { borderColor: colors.orange, backgroundColor: colors.yellowSoft },
+  emojiOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
   input: {
     fontFamily: 'Jua_400Regular',
     fontSize: 18,
     color: colors.text,
-    backgroundColor: '#FFFBF4',
+    backgroundColor: colors.field,
     borderWidth: 2,
     borderColor: colors.line,
     borderRadius: 14,

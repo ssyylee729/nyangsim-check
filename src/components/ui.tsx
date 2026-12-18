@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { colors, FONT } from '@/lib/constants';
+import { FONT, type Palette } from '@/lib/constants';
+import { useThemed } from '@/lib/prefs';
 
 export function T({ style, children, ...rest }: React.ComponentProps<typeof Text>) {
+  const { colors } = useThemed(makeStyles);
   return (
     <Text {...rest} style={[{ fontFamily: FONT, color: colors.text, fontSize: 16 }, style]}>
       {children}
@@ -12,6 +14,7 @@ export function T({ style, children, ...rest }: React.ComponentProps<typeof Text
 }
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const { styles } = useThemed(makeStyles);
   return <View style={[styles.card, style]}>{children}</View>;
 }
 
@@ -25,7 +28,8 @@ type ButtonProps = {
   disabled?: boolean;
 };
 
-export function Button({ label, onPress, color = colors.orange, textColor = '#fff', style, textStyle, disabled }: ButtonProps) {
+export function Button({ label, onPress, color, textColor = '#fff', style, textStyle, disabled }: ButtonProps) {
+  const { colors, styles } = useThemed(makeStyles);
   return (
     <Pressable
       disabled={disabled}
@@ -35,7 +39,7 @@ export function Button({ label, onPress, color = colors.orange, textColor = '#ff
       }}
       style={({ pressed }) => [
         styles.button,
-        { backgroundColor: color, opacity: disabled ? 0.45 : pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] },
+        { backgroundColor: color ?? colors.accent, opacity: disabled ? 0.45 : pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] },
         style,
       ]}
     >
@@ -48,13 +52,15 @@ export function Chip({
   label,
   selected,
   onPress,
-  color = colors.orange,
+  color,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
   color?: string;
 }) {
+  const { colors, styles } = useThemed(makeStyles);
+  const on = color ?? colors.accent;
   return (
     <Pressable
       onPress={() => {
@@ -63,7 +69,7 @@ export function Chip({
       }}
       style={[
         styles.chip,
-        selected ? { backgroundColor: color, borderColor: color } : { backgroundColor: '#fff', borderColor: colors.line },
+        selected ? { backgroundColor: on, borderColor: on } : { backgroundColor: '#fff', borderColor: colors.line },
       ]}
     >
       <T style={{ fontSize: 15, color: selected ? '#fff' : colors.textSoft }}>{label}</T>
@@ -72,6 +78,7 @@ export function Chip({
 }
 
 export function SpeechBubble({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const { styles } = useThemed(makeStyles);
   return (
     <View style={[styles.bubble, style]}>
       {/* 안드로이드는 글자 내용이 바뀌어도 이전 크기로 그려 잘리는 경우가 있어, 문구가 바뀌면 새로 그린다 */}
@@ -83,7 +90,7 @@ export function SpeechBubble({ children, style }: { children: ReactNode; style?:
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   card: {
     backgroundColor: colors.card,
     borderRadius: 22,

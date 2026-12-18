@@ -1,16 +1,20 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useSQLiteContext } from 'expo-sqlite';
 import { getSetting, setSetting } from '@/db';
-import { DEFAULT_NICKNAME, DEFAULT_REMINDERS, NICKNAME_MAX, type Reminder } from '@/lib/constants';
+import { DEFAULT_NICKNAME, DEFAULT_REMINDERS, DEFAULT_THEME, NICKNAME_MAX, THEMES, type Palette, type Reminder, type ThemeKey } from '@/lib/constants';
 import { cancelDailyReminders, scheduleDailyReminders } from '@/lib/notifications';
 
 const KEY_NICKNAME = 'nickname';
 const KEY_REMINDERS = 'reminders';
 const KEY_ENABLED = 'reminders_enabled';
+const KEY_THEME = 'theme';
 
 type Prefs = {
   /** 라니가 부르는 호칭 (기본값: 엄마) */
   nickname: string;
+  /** 앱 전체 색 테마 (기본값: 주황) */
+  theme: ThemeKey;
+  setTheme: (key: ThemeKey) => Promise<void>;
   remindersEnabled: boolean;
   reminders: Reminder[];
   setNickname: (name: string) => Promise<void>;
@@ -42,6 +46,8 @@ function parseReminders(raw: string | null): Reminder[] {
   }
 }
 
+const isThemeKey = (v: string | null): v is ThemeKey => v != null && v in THEMES;
+
 export function normalizeNickname(name: string) {
   return name.trim().slice(0, NICKNAME_MAX);
 }
@@ -50,6 +56,7 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
   const db = useSQLiteContext();
   const [loaded, setLoaded] = useState(false);
   const [nickname, setNicknameState] = useState(DEFAULT_NICKNAME);
+  const [theme, setThemeState] = useState<ThemeKey>(DEFAULT_THEME);
   const [remindersEnabled, setEnabledState] = useState(true);
   const [reminders, setRemindersState] = useState<Reminder[]>(DEFAULT_REMINDERS);
   const [loadCount, setLoadCount] = useState(0);
@@ -70,16 +77,18 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let alive = true;
     (async () => {
-      const [n, r, e] = await Promise.all([
+      const [n, r, e, t] = await Promise.all([
         getSetting(db, KEY_NICKNAME),
         getSetting(db, KEY_REMINDERS),
         getSetting(db, KEY_ENABLED),
+        getSetting(db, KEY_THEME),
       ]);
       if (!alive) return;
       const name = n && normalizeNickname(n) ? normalizeNickname(n) : DEFAULT_NICKNAME;
       const list = parseReminders(r);
       const enabled = e !== 'off';
       setNicknameState(name);
+      setThemeState(isThemeKey(t) ? t : DEFAULT_THEME);
       setRemindersState(list);
       setEnabledState(enabled);
       setLoaded(true);
@@ -99,6 +108,14 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
       await apply(remindersEnabled, reminders, name).catch(() => false);
     },
     [db, apply, remindersEnabled, reminders],
+  );
+
+  const setTheme = useCallback(
+    async (key: ThemeKey) => {
+      setThemeState(key);
+      await setSetting(db, KEY_THEME, key);
+    },
+    [db],
   );
 
   const setRemindersEnabled = useCallback(
@@ -126,8 +143,8 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<Prefs>(
-    () => ({ nickname, remindersEnabled, reminders, setNickname, setRemindersEnabled, updateReminder, reschedule, reload }),
-    [nickname, remindersEnabled, reminders, setNickname, setRemindersEnabled, updateReminder, reschedule, reload],
+    () => ({ nickname, theme, setTheme, remindersEnabled, reminders, setNickname, setRemindersEnabled, updateReminder, reschedule, reload }),
+    [nickname, theme, setTheme, remindersEnabled, reminders, setNickname, setRemindersEnabled, updateReminder, reschedule, reload],
   );
 
   if (!loaded) return null;
@@ -142,3 +159,12 @@ export function usePrefs(): Prefs {
 
 /** 화면 문구에 쓰는 호칭 */
 export const useNickname = () => usePrefs().nickname;
+
+/** 지금 고른 테마의 색 한 벌 */
+export const useColors = (): Palette => THEMES[usePrefs().theme].colors;
+
+/** 테마 색과, 그 색으로 만든 스타일을 함께 돌려준다. make 는 파일 맨 위에 둔 함수여야 매번 다시 만들지 않는다. */
+export function useThemed<S>(make: (c: Palette) => S) {
+  const colors = useColors();
+  return useMemo(() => ({ colors, styles: make(colors) }), [colors, make]);
+}

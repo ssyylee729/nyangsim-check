@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { colors, formatTime } from '@/lib/constants';
+import { formatTime, type Palette } from '@/lib/constants';
+import { useThemed } from '@/lib/prefs';
 import { Button, T } from './ui';
 
 type Props = {
@@ -28,6 +29,7 @@ export function TimePickerModal(props: Props) {
 }
 
 function Picker({ title, hour, minute, onCancel, onConfirm }: Props) {
+  const { colors, styles } = useThemed(makeStyles);
   const [h, setH] = useState(hour);
   // 5분 단위가 아닌 값이 저장돼 있어도 그대로 유지할 수 있게 한다.
   const [m, setM] = useState(minute);
@@ -62,7 +64,7 @@ function Picker({ title, hour, minute, onCancel, onConfirm }: Props) {
         </View>
 
         <View style={styles.row}>
-          <Button label="취소" color="#EFE4D3" textColor={colors.text} onPress={onCancel} style={{ flex: 1 }} />
+          <Button label="취소" color={colors.neutralBtn} textColor={colors.text} onPress={onCancel} style={{ flex: 1 }} />
           <Button label="이 시간으로" onPress={() => onConfirm(h, m)} style={{ flex: 2 }} />
         </View>
       </Pressable>
@@ -70,10 +72,10 @@ function Picker({ title, hour, minute, onCancel, onConfirm }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(60,40,20,0.35)', justifyContent: 'center', padding: 20 },
   sheet: { backgroundColor: colors.bg, borderRadius: 24, padding: 18, borderWidth: 2, borderColor: colors.line },
-  preview: { fontSize: 40, textAlign: 'center', color: colors.orangeDark, marginVertical: 6 },
+  preview: { fontSize: 40, textAlign: 'center', color: colors.accentDark, marginVertical: 6 },
   section: { fontSize: 14, color: colors.textSoft, marginTop: 10, marginBottom: 6 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   cell: {
@@ -86,6 +88,6 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     backgroundColor: '#fff',
   },
-  cellOn: { backgroundColor: colors.orange, borderColor: colors.orange },
+  cellOn: { backgroundColor: colors.accent, borderColor: colors.accent },
   row: { flexDirection: 'row', gap: 10, marginTop: 18 },
 });

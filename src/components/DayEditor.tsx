@@ -18,9 +18,9 @@ import {
   type HabitOfDay,
   type Meal,
 } from '@/db';
-import { colors, SCORES, SLOTS, scoreInfo, type Score, type Slot } from '@/lib/constants';
+import { SCORES, SLOTS, scoreInfo, type Score, type Slot, type Palette } from '@/lib/constants';
 import { formatKorean } from '@/lib/dates';
-import { useNickname } from '@/lib/prefs';
+import { useNickname, useThemed } from '@/lib/prefs';
 import { useTabReselect } from '@/hooks/useTabReselect';
 import { HabitCelebration } from './HabitCelebration';
 import { Nyang } from './Nyang';
@@ -42,6 +42,7 @@ const AUTOSAVE_MS = 600;
 const CLOSE_DELAY_MS = 200;
 
 export function DayEditor({ date, isToday = false }: Props) {
+  const { colors, styles } = useThemed(makeStyles);
   const db = useSQLiteContext();
   const n = useNickname();
   const [meals, setMeals] = useState<Meal[]>([]);
@@ -273,7 +274,7 @@ export function DayEditor({ date, isToday = false }: Props) {
                   disabled={!!editing}
                   hitSlop={8}
                 >
-                  <T style={{ color: colors.orangeDark, fontSize: 15 }}>＋ 기록</T>
+                  <T style={{ color: colors.accentDark, fontSize: 15 }}>＋ 기록</T>
                 </Pressable>
               </View>
 
@@ -411,7 +412,7 @@ export function DayEditor({ date, isToday = false }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   scroll: { padding: 16, paddingBottom: 48, gap: 12 },
   hero: { flexDirection: 'row', alignItems: 'center', marginBottom: 2 },
   dateTitle: { fontSize: 24, marginBottom: 2, marginLeft: 4 },
@@ -425,7 +426,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: '#FFFBF4',
+    backgroundColor: colors.field,
     borderRadius: 14,
     borderWidth: 1.5,
     borderColor: colors.line,
@@ -456,7 +457,7 @@ const styles = StyleSheet.create({
   mealRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFBF4',
+    backgroundColor: colors.field,
     borderRadius: 14,
     borderWidth: 1.5,
     borderColor: colors.line,
@@ -471,7 +472,7 @@ const styles = StyleSheet.create({
     fontFamily: 'Jua_400Regular',
     fontSize: 16,
     color: colors.text,
-    backgroundColor: '#FFFBF4',
+    backgroundColor: colors.field,
     borderWidth: 2,
     borderColor: colors.line,
     borderRadius: 14,

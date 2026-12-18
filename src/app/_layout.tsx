@@ -7,9 +7,8 @@ import * as SplashScreen from 'expo-splash-screen';
 import * as Notifications from 'expo-notifications';
 import { useFonts, Jua_400Regular } from '@expo-google-fonts/jua';
 import { DB_NAME, migrate } from '@/db';
-import { colors } from '@/lib/constants';
 import { setupNotificationHandler } from '@/lib/notifications';
-import { PrefsProvider } from '@/lib/prefs';
+import { PrefsProvider, useColors } from '@/lib/prefs';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 setupNotificationHandler();
@@ -38,12 +37,20 @@ export default function RootLayout() {
       <SQLiteProvider databaseName={DB_NAME} onInit={migrate}>
         <PrefsProvider>
           <StatusBar style="dark" />
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="day/[date]" options={{ presentation: 'card' }} />
-          </Stack>
+          <Screens />
         </PrefsProvider>
       </SQLiteProvider>
     </KeyboardProvider>
+  );
+}
+
+/** 테마 색을 읽어야 해서 PrefsProvider 안쪽에 따로 둔다. */
+function Screens() {
+  const colors = useColors();
+  return (
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+      <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="day/[date]" options={{ presentation: 'card' }} />
+    </Stack>
   );
 }

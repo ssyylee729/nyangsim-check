@@ -3,10 +3,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { DayEditor } from '@/components/DayEditor';
 import { T } from '@/components/ui';
-import { colors } from '@/lib/constants';
+import { type Palette } from '@/lib/constants';
+import { useThemed } from '@/lib/prefs';
 import { formatKorean } from '@/lib/dates';
 
 export default function DayDetailScreen() {
+  const { styles } = useThemed(makeStyles);
   const { date } = useLocalSearchParams<{ date: string }>();
   return (
     <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
@@ -22,7 +24,7 @@ export default function DayDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, paddingTop: 4 },
   back: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.cardWarm, alignItems: 'center', justifyContent: 'center' },
 });

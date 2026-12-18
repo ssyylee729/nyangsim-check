@@ -17,9 +17,9 @@ import {
   type WeekSummary,
   type WeeklyAnswers,
 } from '@/db';
-import { colors, scoreFromAverage, scoreInfo } from '@/lib/constants';
+import { scoreFromAverage, scoreInfo, type Palette } from '@/lib/constants';
 import { addDays, DOW_LABELS, todayKey, weekLabel, weekRangeLabel, weekStartOf } from '@/lib/dates';
-import { useNickname } from '@/lib/prefs';
+import { useNickname, useThemed } from '@/lib/prefs';
 import { useSwipeNav } from '@/hooks/useSwipeNav';
 import { useTabReselect } from '@/hooks/useTabReselect';
 
@@ -59,6 +59,7 @@ function weekCheer(n: string, avg: number | null, confessions: number, isThisWee
 }
 
 export default function WeekScreen() {
+  const { colors, styles } = useThemed(makeStyles);
   const db = useSQLiteContext();
   const n = useNickname();
   const params = useLocalSearchParams<{ start?: string }>();
@@ -165,7 +166,7 @@ export default function WeekScreen() {
                     <View style={styles.stripFace}>
                       {sc ? <Nyang mood={sc.mood} view="face" size={34} /> : <View style={styles.emptyDot} />}
                     </View>
-                    <T style={{ fontSize: 11, color: d === todayKey() ? colors.orangeDark : colors.textSoft }}>
+                    <T style={{ fontSize: 11, color: d === todayKey() ? colors.accentDark : colors.textSoft }}>
                       {Number(d.slice(8))}
                     </T>
                   </Pressable>
@@ -252,7 +253,7 @@ export default function WeekScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   scroll: { padding: 16, paddingBottom: 48, gap: 12 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   arrow: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.cardWarm, alignItems: 'center', justifyContent: 'center' },
@@ -280,7 +281,7 @@ const styles = StyleSheet.create({
     fontFamily: 'Jua_400Regular',
     fontSize: 16,
     color: colors.text,
-    backgroundColor: '#FFFBF4',
+    backgroundColor: colors.field,
     borderWidth: 2,
     borderColor: colors.line,
     borderRadius: 14,

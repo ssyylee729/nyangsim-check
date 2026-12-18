@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import { Nyang } from './Nyang';
-import { colors } from '@/lib/constants';
+import { type Palette } from '@/lib/constants';
+import { useThemed } from '@/lib/prefs';
 import { SpeechBubble } from './ui';
 
 const FADE_IN_MS = 220;
@@ -16,6 +17,7 @@ type Props = {
 
 /** 오늘 습관을 다 지킨 순간 화면 가운데에 라니와 말풍선이 떴다가 서서히 사라진다. 터치는 아래 화면으로 통과한다. */
 export function HabitCelebration({ trigger, message }: Props) {
+  const { styles } = useThemed(makeStyles);
   const [opacity] = useState(() => new Animated.Value(0));
   const [scale] = useState(() => new Animated.Value(0.85));
 
@@ -46,7 +48,7 @@ export function HabitCelebration({ trigger, message }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   overlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   box: {
     flexDirection: 'row',
@@ -56,7 +58,7 @@ const styles = StyleSheet.create({
     paddingLeft: 12,
     paddingRight: 16,
     borderRadius: 28,
-    backgroundColor: 'rgba(255, 246, 234, 0.96)',
+    backgroundColor: colors.overlay,
     borderWidth: 2,
     borderColor: colors.line,
   },

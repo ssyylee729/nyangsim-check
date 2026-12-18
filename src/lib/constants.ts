@@ -1,21 +1,136 @@
 import type { NyangMood } from '@/characters/nyangSvg';
 
-export const colors = {
-  bg: '#FFF6EA',
-  card: '#FFFFFF',
-  cardWarm: '#FFEFD9',
-  line: '#F1DEC4',
-  text: '#5A3A22',
-  textSoft: '#A18568',
-  orange: '#F2A04E',
-  orangeDark: '#D9822B',
-  red: '#E5534B',
-  redSoft: '#FFE3E0',
-  green: '#6BBF8A',
-  greenSoft: '#E3F5E9',
-  yellowSoft: '#FFF0C2',
-  blueSoft: '#E1EEFB',
+/** 화면에서 쓰는 색 한 벌. 테마마다 값만 다르다. */
+export type Palette = {
+  bg: string;
+  card: string;
+  /** 동그란 버튼, 칩 안쪽 같은 살짝 진한 바탕 */
+  cardWarm: string;
+  line: string;
+  text: string;
+  textSoft: string;
+  /** 입력창, 목록 줄의 바탕 */
+  field: string;
+  /** 취소 같은 보조 버튼 바탕 */
+  neutralBtn: string;
+  switchOff: string;
+  /** 팝업이 뜰 때 화면 위에 덮는 반투명 바탕 */
+  overlay: string;
+  accent: string;
+  accentDark: string;
+  accentSoft: string;
+  red: string;
+  redSoft: string;
+  green: string;
+  greenSoft: string;
 };
+
+/** 테마가 바뀌어도 뜻이 변하지 않는 색 (경고, 달성) */
+const SIGNAL = { red: '#E5534B', redSoft: '#FFE3E0', green: '#6BBF8A', greenSoft: '#E3F5E9' };
+
+export type ThemeKey = 'orange' | 'pink' | 'blue' | 'green' | 'purple';
+export const DEFAULT_THEME: ThemeKey = 'orange';
+
+export const THEMES: Record<ThemeKey, { label: string; colors: Palette }> = {
+  orange: {
+    label: '주황',
+    colors: {
+      bg: '#FFF6EA',
+      card: '#FFFFFF',
+      cardWarm: '#FFEFD9',
+      line: '#F1DEC4',
+      text: '#5A3A22',
+      textSoft: '#A18568',
+      field: '#FFFBF4',
+      neutralBtn: '#EFE4D3',
+      switchOff: '#E5D8C5',
+      overlay: 'rgba(255, 246, 234, 0.96)',
+      accent: '#F2A04E',
+      accentDark: '#D9822B',
+      accentSoft: '#FFF0C2',
+      ...SIGNAL,
+    },
+  },
+  pink: {
+    label: '분홍',
+    colors: {
+      bg: '#FFF1F4',
+      card: '#FFFFFF',
+      cardWarm: '#FFE3EA',
+      line: '#F4D3DB',
+      text: '#5E3A45',
+      textSoft: '#A8808C',
+      field: '#FFFAFB',
+      neutralBtn: '#F3E3E8',
+      switchOff: '#E8D5DB',
+      overlay: 'rgba(255, 241, 244, 0.96)',
+      accent: '#EC7A9A',
+      accentDark: '#D45C7F',
+      accentSoft: '#FFE4EC',
+      ...SIGNAL,
+    },
+  },
+  blue: {
+    label: '하늘',
+    colors: {
+      bg: '#EEF6FD',
+      card: '#FFFFFF',
+      cardWarm: '#DCEBF8',
+      line: '#CFE0F0',
+      text: '#2E4256',
+      textSoft: '#7A92A8',
+      field: '#F8FBFE',
+      neutralBtn: '#E1ECF5',
+      switchOff: '#D3DEE8',
+      overlay: 'rgba(238, 246, 253, 0.96)',
+      accent: '#5AA5E0',
+      accentDark: '#3A86C4',
+      accentSoft: '#DDEEFB',
+      ...SIGNAL,
+    },
+  },
+  green: {
+    label: '초록',
+    colors: {
+      bg: '#F1F8EE',
+      card: '#FFFFFF',
+      cardWarm: '#E1F0DA',
+      line: '#D3E5CB',
+      text: '#34462F',
+      textSoft: '#819A78',
+      field: '#FAFDF8',
+      neutralBtn: '#E4EEDF',
+      switchOff: '#D6E2D0',
+      overlay: 'rgba(241, 248, 238, 0.96)',
+      accent: '#7DBB5E',
+      accentDark: '#5E9F43',
+      accentSoft: '#E8F5D8',
+      ...SIGNAL,
+    },
+  },
+  purple: {
+    label: '보라',
+    colors: {
+      bg: '#F6F1FC',
+      card: '#FFFFFF',
+      cardWarm: '#EADFF7',
+      line: '#DDD0EE',
+      text: '#43355A',
+      textSoft: '#9183AA',
+      field: '#FCFAFF',
+      neutralBtn: '#E9E2F3',
+      switchOff: '#DCD3E8',
+      overlay: 'rgba(246, 241, 252, 0.96)',
+      accent: '#9B7AD6',
+      accentDark: '#7C58BC',
+      accentSoft: '#EBE1FA',
+      ...SIGNAL,
+    },
+  },
+};
+
+/** 라니 점수 색은 테마와 상관없이 고정 (칭찬=초록, 쏘쏘=노랑, 반성=빨강) */
+const SOSO = { color: '#F2A04E', soft: '#FFF0C2' };
 
 export const FONT = 'Jua_400Regular';
 
@@ -50,9 +165,9 @@ export const SCORES: {
   soft: string;
   cheer: (n: string) => string;
 }[] = [
-  { key: 'praise', label: '칭찬해', value: 3, mood: 'happy', color: colors.green, soft: colors.greenSoft, cheer: (n) => `${n} 오늘 완전 잘했어! 라니가 칭찬해줄게냥~ 🎉` },
-  { key: 'soso', label: '쏘쏘', value: 2, mood: 'soso', color: colors.orange, soft: colors.yellowSoft, cheer: (n) => `${n} 나쁘지 않았어. 내일은 더 건강하게 먹어보자냥!` },
-  { key: 'reflect', label: '반성해', value: 1, mood: 'reflect', color: colors.red, soft: colors.redSoft, cheer: (n) => `괜찮아 ${n}... 내일 다시 하면 돼. 라니가 옆에 있을게 💪` },
+  { key: 'praise', label: '칭찬해', value: 3, mood: 'happy', color: SIGNAL.green, soft: SIGNAL.greenSoft, cheer: (n) => `${n} 오늘 완전 잘했어! 라니가 칭찬해줄게냥~ 🎉` },
+  { key: 'soso', label: '쏘쏘', value: 2, mood: 'soso', color: SOSO.color, soft: SOSO.soft, cheer: (n) => `${n} 나쁘지 않았어. 내일은 더 건강하게 먹어보자냥!` },
+  { key: 'reflect', label: '반성해', value: 1, mood: 'reflect', color: SIGNAL.red, soft: SIGNAL.redSoft, cheer: (n) => `괜찮아 ${n}... 내일 다시 하면 돼. 라니가 옆에 있을게 💪` },
 ];
 
 export const scoreInfo = (s: Score | null | undefined) => SCORES.find((x) => x.key === s) ?? null;

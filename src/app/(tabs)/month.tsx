@@ -6,9 +6,9 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { Nyang } from '@/components/Nyang';
 import { Card, SpeechBubble, T } from '@/components/ui';
 import { getWeekSummary, type WeekSummary } from '@/db';
-import { colors, SCORES, scoreFromAverage, scoreInfo } from '@/lib/constants';
+import { SCORES, scoreFromAverage, scoreInfo, type Palette } from '@/lib/constants';
 import { DOW_LABELS, todayKey, weekLabel, weeksOfMonth } from '@/lib/dates';
-import { useNickname } from '@/lib/prefs';
+import { useNickname, useThemed } from '@/lib/prefs';
 import { useSwipeNav } from '@/hooks/useSwipeNav';
 import { useTabReselect } from '@/hooks/useTabReselect';
 
@@ -19,6 +19,7 @@ function weekAverage(w: WeekSummary): number | null {
 }
 
 export default function MonthScreen() {
+  const { colors, styles } = useThemed(makeStyles);
   const db = useSQLiteContext();
   const n = useNickname();
   const now = new Date();
@@ -100,7 +101,7 @@ export default function MonthScreen() {
               </View>
             ))}
             <View style={styles.avgCell}>
-              <T style={{ fontSize: 13, color: colors.orangeDark }}>평균</T>
+              <T style={{ fontSize: 13, color: colors.accentDark }}>평균</T>
             </View>
           </View>
 
@@ -120,7 +121,7 @@ export default function MonthScreen() {
                       style={[styles.cell, styles.dayCell, isToday && styles.todayCell, { opacity: inMonth ? 1 : 0.28 }]}
                       onPress={() => router.push({ pathname: '/day/[date]', params: { date: d } })}
                     >
-                      <T style={{ fontSize: 12, color: isToday ? colors.orangeDark : colors.textSoft }}>
+                      <T style={{ fontSize: 12, color: isToday ? colors.accentDark : colors.textSoft }}>
                         {Number(d.slice(8))}
                       </T>
                       <View style={styles.faceBox}>
@@ -179,15 +180,15 @@ export default function MonthScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: Palette) => StyleSheet.create({
   scroll: { padding: 16, paddingBottom: 40, gap: 12 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   arrow: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.cardWarm, alignItems: 'center', justifyContent: 'center' },
   hero: { flexDirection: 'row', alignItems: 'center' },
   gridRow: { flexDirection: 'row', alignItems: 'stretch', marginTop: 4 },
   cell: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 2 },
-  dayCell: { borderRadius: 12, minHeight: 66, marginHorizontal: 1, backgroundColor: '#FFFBF4' },
-  todayCell: { borderWidth: 2, borderColor: colors.orange, backgroundColor: colors.yellowSoft },
+  dayCell: { borderRadius: 12, minHeight: 66, marginHorizontal: 1, backgroundColor: colors.field },
+  todayCell: { borderWidth: 2, borderColor: colors.accent, backgroundColor: colors.accentSoft },
   faceBox: { height: 28, alignItems: 'center', justifyContent: 'center' },
   emptyDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.line },
   confBadge: { fontSize: 10, color: colors.red },
