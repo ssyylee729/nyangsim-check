@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import { deleteDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 import type { Score, Slot } from '@/lib/constants';
-import { addDays, weekDays } from '@/lib/dates';
+import { addDays, fromKey, weekDays } from '@/lib/dates';
 
 export const DB_NAME = 'nyangsim.db';
 /** 이름을 바꾸기 전에 쓰던 DB 파일. 처음 한 번만 새 DB 로 옮겨 담는다. */
@@ -63,6 +63,18 @@ export async function migrate(db: SQLiteDatabase) {
     CREATE TABLE IF NOT EXISTS settings (
       key TEXT PRIMARY KEY NOT NULL,
       value TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS habits (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      emoji TEXT NOT NULL,
+      archived INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS habit_logs (
+      date TEXT NOT NULL,
+      habit_id INTEGER NOT NULL,
+      PRIMARY KEY (date, habit_id)
     );
   `);
   await importLegacyDb(db).catch(() => {});
@@ -213,6 +225,73 @@ export async function saveWeeklyReview(db: SQLiteDatabase, review: WeeklyReview)
   );
 }
 
+export type Habit = { id: number; name: string; emoji: string };
+export type HabitOfDay = Habit & { done: boolean };
+/** 한 주 동안 이 습관을 지킨 날짜들 */
+export type HabitOfWeek = Habit & { doneDates: string[] };
+
+type HabitRow = { id: number; name: string; emoji: string; archived: number; created_at: number };
+
+const toHabit = (r: HabitRow): Habit => ({ id: r.id, name: r.name, emoji: r.emoji });
+
+/** 지금 쓰는(삭제하지 않은) 습관 */
+export async function getHabits(db: SQLiteDatabase): Promise<Habit[]> {
+  const rows = await db.getAllAsync<HabitRow>('SELECT * FROM habits WHERE archived = 0 ORDER BY id');
+  return rows.map(toHabit);
+}
+
+export async function addHabit(db: SQLiteDatabase, name: string, emoji: string) {
+  await db.runAsync('INSERT INTO habits (name, emoji, created_at) VALUES (?, ?, ?)', name.trim(), emoji, Date.now());
+}
+
+export async function updateHabit(db: SQLiteDatabase, id: number, name: string, emoji: string) {
+  await db.runAsync('UPDATE habits SET name = ?, emoji = ? WHERE id = ?', name.trim(), emoji, id);
+}
+
+/** 체크 기록이 없으면 그냥 지우고, 있으면 숨기기만 해서 지난 기록은 그대로 남긴다. */
+export async function deleteHabit(db: SQLiteDatabase, id: number) {
+  const used = await db.getFirstAsync('SELECT 1 FROM habit_logs WHERE habit_id = ? LIMIT 1', id);
+  if (used) await db.runAsync('UPDATE habits SET archived = 1 WHERE id = ?', id);
+  else await db.runAsync('DELETE FROM habits WHERE id = ?', id);
+}
+
+/** 그 날 보여줄 습관. 지금 쓰는 습관 + 삭제했더라도 그 날 체크해 둔 습관 */
+export async function getHabitsForDate(db: SQLiteDatabase, date: string): Promise<HabitOfDay[]> {
+  const rows = await db.getAllAsync<HabitRow & { done: number }>(
+    `SELECT h.*, EXISTS(SELECT 1 FROM habit_logs l WHERE l.habit_id = h.id AND l.date = ?) AS done
+     FROM habits h
+     WHERE h.archived = 0 OR EXISTS(SELECT 1 FROM habit_logs l WHERE l.habit_id = h.id AND l.date = ?)
+     ORDER BY h.id`,
+    date,
+    date,
+  );
+  return rows.map((r) => ({ ...toHabit(r), done: r.done === 1 }));
+}
+
+export async function setHabitDone(db: SQLiteDatabase, date: string, habitId: number, done: boolean) {
+  if (done) await db.runAsync('INSERT OR IGNORE INTO habit_logs (date, habit_id) VALUES (?, ?)', date, habitId);
+  else await db.runAsync('DELETE FROM habit_logs WHERE date = ? AND habit_id = ?', date, habitId);
+}
+
+/** 주간 화면용. 그 주가 끝나기 전에 만든 습관과, 삭제했어도 그 주에 체크한 습관만 보여준다. */
+export async function getHabitWeek(db: SQLiteDatabase, weekStart: string): Promise<HabitOfWeek[]> {
+  const end = addDays(weekStart, 6);
+  const [habits, logs] = await Promise.all([
+    db.getAllAsync<HabitRow>('SELECT * FROM habits ORDER BY id'),
+    db.getAllAsync<{ habit_id: number; date: string }>(
+      'SELECT habit_id, date FROM habit_logs WHERE date >= ? AND date <= ? ORDER BY date',
+      weekStart,
+      end,
+    ),
+  ]);
+  const weekEndMs = fromKey(addDays(end, 1)).getTime();
+  const doneBy = new Map<number, string[]>();
+  for (const l of logs) doneBy.set(l.habit_id, [...(doneBy.get(l.habit_id) ?? []), l.date]);
+  return habits
+    .filter((h) => doneBy.has(h.id) || (h.archived === 0 && h.created_at < weekEndMs))
+    .map((h) => ({ ...toHabit(h), doneDates: doneBy.get(h.id) ?? [] }));
+}
+
 export async function getSetting(db: SQLiteDatabase, key: string): Promise<string | null> {
   const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM settings WHERE key = ?', key);
   return row?.value ?? null;
@@ -241,30 +320,40 @@ export type WeekSummary = {
   scores: Record<string, Score | null>;
   mealCount: Record<string, number>;
   confessionCount: Record<string, number>;
+  /** 그 날 지킨 습관 수 */
+  habitDone: Record<string, number>;
   review: WeeklyReview | null;
 };
 
 export async function getWeekSummary(db: SQLiteDatabase, weekStart: string): Promise<WeekSummary> {
   const days = weekDays(weekStart);
   const end = addDays(weekStart, 6);
-  const [dayRows, meals, review] = await Promise.all([
+  const [dayRows, meals, review, habitRows] = await Promise.all([
     getDaysInRange(db, weekStart, end),
     getMealsInRange(db, weekStart, end),
     getWeeklyReview(db, weekStart),
+    db.getAllAsync<{ date: string; n: number }>(
+      'SELECT date, COUNT(*) AS n FROM habit_logs WHERE date >= ? AND date <= ? GROUP BY date',
+      weekStart,
+      end,
+    ),
   ]);
   const scores: WeekSummary['scores'] = {};
   const mealCount: WeekSummary['mealCount'] = {};
   const confessionCount: WeekSummary['confessionCount'] = {};
+  const habitDone: WeekSummary['habitDone'] = {};
   for (const d of days) {
     scores[d] = null;
     mealCount[d] = 0;
     confessionCount[d] = 0;
+    habitDone[d] = 0;
   }
   for (const r of dayRows) scores[r.date] = r.score;
+  for (const r of habitRows) habitDone[r.date] = r.n;
   for (const m of meals) {
     mealCount[m.date] += 1;
     if (m.confession) confessionCount[m.date] += 1;
   }
   const hasReview = review.summary.trim() !== '' || Object.values(review.answers).some(Boolean);
-  return { weekStart, days, scores, mealCount, confessionCount, review: hasReview ? review : null };
+  return { weekStart, days, scores, mealCount, confessionCount, habitDone, review: hasReview ? review : null };
 }

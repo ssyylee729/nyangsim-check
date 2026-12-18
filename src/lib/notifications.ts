@@ -35,7 +35,7 @@ const MESSAGES: Record<ReminderKey, { title: string; bodies: (n: string) => stri
     title: '라니의 밤 잔소리 🌙',
     bodies: (n) => [
       `${n} 야식 생각하고 있지...? 😾 먹기 전에 라니한테 먼저 말해봐`,
-      `${n} 오늘 하루 어땠어? 건강 챙겨줘 제발~ ⭐`,
+      `${n} 오늘 하루 어땠어? 건강 챙겨줘 제발~ ❤️`,
       `${n} 혼술은 안 했어? 라니는 다 알고 있다냥 👀`,
     ],
   },

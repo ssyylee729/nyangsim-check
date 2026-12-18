@@ -9,6 +9,7 @@ import { getWeekSummary, type WeekSummary } from '@/db';
 import { colors, SCORES, scoreFromAverage, scoreInfo } from '@/lib/constants';
 import { DOW_LABELS, todayKey, weekLabel, weeksOfMonth } from '@/lib/dates';
 import { useNickname } from '@/lib/prefs';
+import { useSwipeNav } from '@/hooks/useSwipeNav';
 import { useTabReselect } from '@/hooks/useTabReselect';
 
 function weekAverage(w: WeekSummary): number | null {
@@ -49,6 +50,8 @@ export default function MonthScreen() {
     setMonth(d.getMonth());
   }
 
+  const swipe = useSwipeNav(shift);
+
   // 이번 달 전체 평균 + 점수별 개수
   const monthPrefix = `${year}-${String(month + 1).padStart(2, '0')}`;
   const monthScores = weeks
@@ -62,7 +65,7 @@ export default function MonthScreen() {
   const monthName = isThisMonth ? '이번 달' : `${month + 1}월`;
 
   return (
-    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+    <SafeAreaView style={{ flex: 1 }} edges={['top']} {...swipe}>
       <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll}>
         <View style={styles.titleRow}>
           <Pressable onPress={() => shift(-1)} hitSlop={12} style={styles.arrow}>
@@ -129,7 +132,13 @@ export default function MonthScreen() {
                           <View style={styles.emptyDot} />
                         )}
                       </View>
-                      {conf > 0 ? <T style={styles.confBadge}>😾{conf}</T> : <View style={{ height: 13 }} />}
+                      {conf > 0 ? (
+                        <T style={styles.confBadge}>😾{conf}</T>
+                      ) : w.habitDone[d] > 0 ? (
+                        <T style={styles.habitBadge}>✓{w.habitDone[d]}</T>
+                      ) : (
+                        <View style={{ height: 13 }} />
+                      )}
                     </Pressable>
                   );
                 })}
@@ -182,6 +191,7 @@ const styles = StyleSheet.create({
   faceBox: { height: 28, alignItems: 'center', justifyContent: 'center' },
   emptyDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.line },
   confBadge: { fontSize: 10, color: colors.red },
+  habitBadge: { fontSize: 10, color: colors.green },
   avgCell: {
     width: 44,
     marginLeft: 4,

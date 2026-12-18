@@ -26,12 +26,17 @@ export const NICKNAME_MAX = 10;
 /** 라니는 남자 고양이라서 누나/형으로 부른다 */
 export const NICKNAME_PRESETS = ['엄마', '아빠', '누나', '형', '이모', '삼촌', '집사'];
 
-export const SLOTS: { key: Slot; label: string; emoji: string; hint: (n: string) => string }[] = [
-  { key: 'morning', label: '아침', emoji: '🌅', hint: (n) => `${n}, 아침은 먹었어? 굶으면 안 돼!` },
-  { key: 'lunch', label: '점심', emoji: '🍚', hint: () => '행복한 점심시간! 건강하게 먹어줘' },
-  { key: 'afternoon', label: '오후', emoji: '☕', hint: (n) => `${n} 오후 간식 먹었으면 라니한테만 살짝 말해봐` },
-  { key: 'dinner', label: '저녁', emoji: '🍽️', hint: (n) => `${n} 저녁은 꼭 챙겨 먹어야 돼! 건강하게!` },
-  { key: 'night', label: '밤', emoji: '🌙', hint: () => '밤에 뭐 먹었는지 라니한테 솔직하게...' },
+/** 매일 지킬 습관은 이 개수까지만 만들 수 있다 (화면이 복잡해지지 않게) */
+export const HABIT_MAX = 5;
+export const HABIT_NAME_MAX = 12;
+export const HABIT_EMOJIS = ['💧', '💊', '🧘', '🚶', '🥗', '🛌', '📖', '🦷', '🏃', '☀️', '🍎', '🧴'];
+
+export const SLOTS: { key: Slot; label: string; hint: (n: string) => string }[] = [
+  { key: 'morning', label: '아침', hint: (n) => `${n}, 아침은 먹었어? 굶으면 안 돼!` },
+  { key: 'lunch', label: '점심', hint: () => '행복한 점심시간! 건강하게 먹어줘' },
+  { key: 'afternoon', label: '오후', hint: (n) => `${n} 오후 간식 먹었으면 라니한테만 살짝 말해봐` },
+  { key: 'dinner', label: '저녁', hint: (n) => `${n} 저녁은 꼭 챙겨 먹어야 돼! 건강하게!` },
+  { key: 'night', label: '밤', hint: () => '밤에 뭐 먹었는지 라니한테 솔직하게...' },
 ];
 
 export type Score = 'praise' | 'soso' | 'reflect';

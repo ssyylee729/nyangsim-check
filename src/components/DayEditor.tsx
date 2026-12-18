@@ -1,24 +1,28 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Keyboard, Platform, Pressable, StyleSheet, TextInput, View, type TextInputInstance } from 'react-native';
 import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import * as Haptics from 'expo-haptics';
 import {
   addMeal,
   deleteMeal,
   getDay,
+  getHabitsForDate,
   getMeals,
   setDayMemo,
   setDayScore,
+  setHabitDone,
   updateMeal,
   type DayRecord,
+  type HabitOfDay,
   type Meal,
 } from '@/db';
 import { colors, SCORES, SLOTS, scoreInfo, type Score, type Slot } from '@/lib/constants';
 import { formatKorean } from '@/lib/dates';
 import { useNickname } from '@/lib/prefs';
 import { useTabReselect } from '@/hooks/useTabReselect';
+import { HabitCelebration } from './HabitCelebration';
 import { Nyang } from './Nyang';
 import { Card, SpeechBubble, T } from './ui';
 
@@ -41,6 +45,9 @@ export function DayEditor({ date, isToday = false }: Props) {
   const db = useSQLiteContext();
   const n = useNickname();
   const [meals, setMeals] = useState<Meal[]>([]);
+  const [habits, setHabits] = useState<HabitOfDay[]>([]);
+  /** 습관을 전부 지킨 순간마다 1씩 올려서 축하 연출을 한 번 띄운다 */
+  const [celebrate, setCelebrate] = useState(0);
   const [day, setDay] = useState<DayRecord>({ date, score: null, memo: '' });
   const [draft, setDraft] = useState<Draft | null>(null);
   const [memo, setMemo] = useState('');
@@ -56,9 +63,10 @@ export function DayEditor({ date, isToday = false }: Props) {
   const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
 
   const load = useCallback(async () => {
-    const [m, d] = await Promise.all([getMeals(db, date), getDay(db, date)]);
+    const [m, d, h] = await Promise.all([getMeals(db, date), getDay(db, date), getHabitsForDate(db, date)]);
     setMeals(m);
     setDay(d);
+    setHabits(h);
     setMemo(d.memo);
   }, [db, date]);
 
@@ -71,14 +79,26 @@ export function DayEditor({ date, isToday = false }: Props) {
   const confessionCount = meals.filter((m) => m.confession).length;
   const info = scoreInfo(day.score);
 
+  const habitDoneCount = habits.filter((h) => h.done).length;
+  const allHabitsDone = habits.length > 0 && habitDoneCount === habits.length;
+
   const greeting = (() => {
     if (info) return info.cheer(n);
     if (confessionCount > 0) return `${n} 냥심고백 ${confessionCount}건 접수됐어... 😾 그래도 솔직해서 칭찬할게.`;
+    if (allHabitsDone) return `${n} 오늘 습관 ${habits.length}개를 다 지켰어! 라니가 박수 짝짝짝 👏`;
     if (meals.length === 0) return isToday ? `${n} 오늘 뭐 먹었는지 라니한테만 말해봐~` : `${n}, 이 날은 아직 기록이 없어.`;
-    return `${n} 잘 기록하고 있네! 건강 챙겨줘서 고마워 ⭐ 하루 끝에 점수도 매겨봐`;
+    return `${n} 잘 기록하고 있네! 건강 챙겨줘서 고마워 ❤️ 하루 끝에 점수도 매겨봐`;
   })();
 
-  const mascotMood = info ? info.mood : confessionCount > 0 ? 'angry' : meals.length === 0 ? 'idle' : 'eating';
+  const mascotMood = info
+    ? info.mood
+    : confessionCount > 0
+      ? 'angry'
+      : allHabitsDone
+        ? 'happy'
+        : meals.length === 0
+          ? 'idle'
+          : 'eating';
 
   /** 저장은 한 줄로 세워서 순서대로 한다. 첫 저장에서 받은 id 로 다음부터는 수정만 한다. */
   const persist = useCallback(
@@ -200,6 +220,25 @@ export function DayEditor({ date, isToday = false }: Props) {
     ]);
   }
 
+  async function toggleHabit(h: HabitOfDay) {
+    const next = !h.done;
+    // 이번 체크로 마지막 하나가 채워져 전부 달성이 되는 순간에만 축하한다 (이미 달성한 날을 열 때는 조용히).
+    const completes = next && habits.every((x) => x.id === h.id || x.done);
+    // 먼저 화면에 반영하고 저장한다. 실패하면 다시 읽어서 원래대로 돌린다.
+    setHabits((prev) => prev.map((x) => (x.id === h.id ? { ...x, done: next } : x)));
+    if (completes) {
+      setCelebrate((c) => c + 1);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    } else if (next) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    }
+    try {
+      await setHabitDone(db, date, h.id, next);
+    } catch {
+      await load();
+    }
+  }
+
   async function chooseScore(s: Score) {
     const next = day.score === s ? null : s;
     await setDayScore(db, date, next);
@@ -209,6 +248,7 @@ export function DayEditor({ date, isToday = false }: Props) {
 
   // bottomOffset: 입력창 아래 냥심고백 버튼까지 키보드 위에 보이도록 여유를 둔다
   return (
+    <View style={{ flex: 1 }}>
     <KeyboardAwareScrollView ref={scrollRef} bottomOffset={120} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
         <View style={styles.hero}>
           <Nyang mood={mascotMood} size={isToday ? 112 : 92} />
@@ -223,9 +263,7 @@ export function DayEditor({ date, isToday = false }: Props) {
           return (
             <Card key={slot.key} style={styles.slotCard}>
               <View style={styles.slotHeader}>
-                {/* 이모지와 라벨을 따로 그려야 안드로이드에서 다시 그릴 때 글자가 잘리지 않는다 */}
                 <View style={styles.slotTitle}>
-                  <T style={{ fontSize: 19 }}>{slot.emoji}</T>
                   <T style={styles.slotLabel}>{slot.label}</T>
                 </View>
                 {/* 입력 중에도 버튼 자리는 유지해서 헤더 레이아웃이 바뀌지 않게 한다 */}
@@ -289,7 +327,6 @@ export function DayEditor({ date, isToday = false }: Props) {
                         {editing.confession ? '누르면 취소할 수 있어' : '몰래 먹은 거라면 눌러서 라니한테 솔직하게!'}
                       </T>
                     </View>
-                    <T style={{ fontSize: 22 }}>{editing.confession ? '🔥' : '🙀'}</T>
                   </Pressable>
                   <T style={{ color: colors.textSoft, fontSize: 12, marginTop: 8 }}>
                     적으면 라니가 알아서 저장해둘게 🐾 다 썼으면 바깥을 눌러줘
@@ -299,6 +336,38 @@ export function DayEditor({ date, isToday = false }: Props) {
             </Card>
           );
         })}
+
+        {habits.length > 0 ? (
+          <Card style={{ paddingVertical: 14 }}>
+            <View style={styles.slotHeader}>
+              <T style={{ fontSize: 19 }}>✅ {isToday ? '오늘의 습관' : '이 날의 습관'}</T>
+              <T style={{ fontSize: 15, color: allHabitsDone ? colors.green : colors.textSoft }}>
+                {habitDoneCount}/{habits.length}
+              </T>
+            </View>
+            <View style={styles.habitList}>
+              {habits.map((h) => (
+                <Pressable
+                  key={h.id}
+                  onPress={() => toggleHabit(h)}
+                  style={[styles.habitRow, h.done && styles.habitRowDone]}
+                >
+                  <T style={{ fontSize: 20 }}>{h.emoji}</T>
+                  <T style={{ flex: 1, fontSize: 16, color: h.done ? colors.green : colors.text }}>{h.name}</T>
+                  <View style={[styles.habitCheck, h.done && styles.habitCheckDone]}>
+                    {h.done && <T style={{ fontSize: 14, color: '#fff', lineHeight: 18 }}>✓</T>}
+                  </View>
+                </Pressable>
+              ))}
+            </View>
+          </Card>
+        ) : (
+          isToday && (
+            <Pressable onPress={() => router.navigate('/settings')} style={styles.habitHint}>
+              <T style={{ fontSize: 14, color: colors.textSoft }}>＋ 매일 지킬 습관을 만들어봐 (물 마시기, 영양제…)</T>
+            </Pressable>
+          )
+        )}
 
         <Card style={{ marginTop: 6 }}>
           <T style={{ fontSize: 19, marginBottom: 4 }}>⭐ 오늘 나에게 점수를</T>
@@ -337,6 +406,8 @@ export function DayEditor({ date, isToday = false }: Props) {
           />
         </Card>
     </KeyboardAwareScrollView>
+    <HabitCelebration trigger={celebrate} message={`${n} ${isToday ? '오늘' : '이 날'} 습관 ${habits.length}개를 다 지켰어! 라니가 박수 짝짝짝 👏`} />
+    </View>
   );
 }
 
@@ -349,6 +420,38 @@ const styles = StyleSheet.create({
   slotTitle: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
   slotLabel: { fontSize: 19, minWidth: 24, flexShrink: 0 },
   hidden: { opacity: 0 },
+  habitList: { gap: 8, marginTop: 10 },
+  habitRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#FFFBF4',
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: colors.line,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+  },
+  habitRowDone: { backgroundColor: colors.greenSoft, borderColor: colors.green },
+  habitCheck: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 2,
+    borderColor: colors.line,
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  habitCheckDone: { backgroundColor: colors.green, borderColor: colors.green },
+  habitHint: {
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderStyle: 'dashed',
+    borderColor: colors.line,
+  },
   addBtn: { backgroundColor: colors.cardWarm, borderRadius: 999, paddingVertical: 5, paddingHorizontal: 12 },
   mealRow: {
     flexDirection: 'row',

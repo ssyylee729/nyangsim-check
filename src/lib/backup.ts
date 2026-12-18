@@ -16,6 +16,8 @@ const TABLES = {
   days: ['date', 'score', 'memo'],
   weekly_reviews: ['week_start', 'answers', 'summary'],
   settings: ['key', 'value'],
+  habits: ['id', 'name', 'emoji', 'archived', 'created_at'],
+  habit_logs: ['date', 'habit_id'],
 } as const;
 type Table = keyof typeof TABLES;
 

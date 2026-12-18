@@ -7,25 +7,34 @@ import { useSQLiteContext } from 'expo-sqlite';
 import * as Haptics from 'expo-haptics';
 import { Nyang } from '@/components/Nyang';
 import { Button, Card, Chip, SpeechBubble, T } from '@/components/ui';
-import { EMPTY_ANSWERS, getWeekSummary, getWeeklyReview, saveWeeklyReview, type WeekSummary, type WeeklyAnswers } from '@/db';
+import {
+  EMPTY_ANSWERS,
+  getHabitWeek,
+  getWeekSummary,
+  getWeeklyReview,
+  saveWeeklyReview,
+  type HabitOfWeek,
+  type WeekSummary,
+  type WeeklyAnswers,
+} from '@/db';
 import { colors, scoreFromAverage, scoreInfo } from '@/lib/constants';
 import { addDays, DOW_LABELS, todayKey, weekLabel, weekRangeLabel, weekStartOf } from '@/lib/dates';
 import { useNickname } from '@/lib/prefs';
+import { useSwipeNav } from '@/hooks/useSwipeNav';
 import { useTabReselect } from '@/hooks/useTabReselect';
 
 type Question = {
   key: keyof WeeklyAnswers;
-  emoji: string;
   title: string;
   options: string[];
 };
 
 const QUESTIONS: Question[] = [
-  { key: 'eating', emoji: '🥗', title: '전반적으로 건강하게 먹었냐옹?', options: ['건강하게 잘 먹음', '반반이었다', '잘 못 챙김'] },
-  { key: 'drink', emoji: '🍺', title: '혼술 했냐옹?', options: ['한 번도 안 함', '1~2번', '3번 이상'] },
-  { key: 'workout', emoji: '🏃', title: '운동은 잘 갔냐옹?', options: ['목표 달성', '반은 갔다', '거의 못 감'] },
-  { key: 'snack', emoji: '🍪', title: '군것질 잘 참았냐옹?', options: ['완벽하게 참음', '조금 먹음', '많이 먹음'] },
-  { key: 'body', emoji: '🪞', title: '눈바디는 어때?', options: ['눈에 띄게 좋아짐', '비슷함', '좀 쪘다...'] },
+  { key: 'eating', title: '전반적으로 건강하게 먹었냐옹?', options: ['건강하게 잘 먹음', '반반이었다', '잘 못 챙김'] },
+  { key: 'drink', title: '혼술 했냐옹?', options: ['한 번도 안 함', '1~2번', '3번 이상'] },
+  { key: 'workout', title: '운동은 잘 갔냐옹?', options: ['목표 달성', '반은 갔다', '거의 못 감'] },
+  { key: 'snack', title: '군것질 잘 참았냐옹?', options: ['완벽하게 참음', '조금 먹음', '많이 먹음'] },
+  { key: 'body', title: '눈바디는 어때?', options: ['눈에 띄게 좋아짐', '비슷함', '좀 쪘다...'] },
 ];
 
 /** 주간 평균 점수와 냥심고백 수를 함께 보고 라니의 한마디를 고른다. */
@@ -56,6 +65,7 @@ export default function WeekScreen() {
   const thisWeek = weekStartOf(todayKey());
   const [weekStart, setWeekStart] = useState(thisWeek);
   const [summary, setSummary] = useState<WeekSummary | null>(null);
+  const [habits, setHabits] = useState<HabitOfWeek[]>([]);
   const [answers, setAnswers] = useState<WeeklyAnswers>(EMPTY_ANSWERS);
   const [text, setText] = useState('');
   const [dirty, setDirty] = useState(false);
@@ -68,8 +78,9 @@ export default function WeekScreen() {
   }
 
   const load = useCallback(async () => {
-    const [s, r] = await Promise.all([getWeekSummary(db, weekStart), getWeeklyReview(db, weekStart)]);
+    const [s, r, h] = await Promise.all([getWeekSummary(db, weekStart), getWeeklyReview(db, weekStart), getHabitWeek(db, weekStart)]);
     setSummary(s);
+    setHabits(h);
     setAnswers(r.answers);
     setText(r.summary);
     setDirty(false);
@@ -106,6 +117,8 @@ export default function WeekScreen() {
     setWeekStart(addDays(weekStart, delta * 7));
   }
 
+  const swipe = useSwipeNav(shift);
+
   const scoreValues = (summary?.days ?? []).map((d) => scoreInfo(summary?.scores[d])?.value).filter((v): v is number => v != null);
   const avg = scoreValues.length ? scoreValues.reduce((a, b) => a + b, 0) / scoreValues.length : null;
   const face = avg != null ? scoreFromAverage(avg) : null;
@@ -113,7 +126,7 @@ export default function WeekScreen() {
   const isFuture = weekStart > thisWeek;
 
   return (
-    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
+    <SafeAreaView style={{ flex: 1 }} edges={['top']} {...swipe}>
       <KeyboardAwareScrollView ref={scrollRef} bottomOffset={40} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <View style={styles.titleRow}>
             <Pressable onPress={() => shift(-1)} hitSlop={12} style={styles.arrow}>
@@ -165,18 +178,40 @@ export default function WeekScreen() {
             </View>
           </Card>
 
+          {habits.length > 0 && (
+            <Card>
+              <T style={{ fontSize: 18, marginBottom: 10 }}>✅ 습관 달성</T>
+              <View style={{ gap: 10 }}>
+                {habits.map((h) => (
+                  <View key={h.id} style={styles.habitWeekRow}>
+                    <T style={{ fontSize: 18 }}>{h.emoji}</T>
+                    <T style={{ flex: 1, fontSize: 15 }} numberOfLines={1}>
+                      {h.name}
+                    </T>
+                    <View style={styles.habitDots}>
+                      {summary?.days.map((d) => (
+                        <View key={d} style={[styles.habitDot, h.doneDates.includes(d) && styles.habitDotOn]} />
+                      ))}
+                    </View>
+                    <T style={{ fontSize: 14, color: colors.textSoft, minWidth: 30, textAlign: 'right' }}>{h.doneDates.length}/7</T>
+                  </View>
+                ))}
+              </View>
+            </Card>
+          )}
+
           {isFuture ? (
             <Card>
               <T style={{ textAlign: 'center', color: colors.textSoft }}>아직 오지 않은 주야 {n}. 그때 다시 라니한테 와줘 🐾</T>
             </Card>
           ) : (
             <>
-              <T style={{ fontSize: 22, marginTop: 4 }}>📝 이번 주 총평</T>
+              <T style={{ fontSize: 22, marginTop: 4 }}>이번 주 총평</T>
 
               {QUESTIONS.map((q) => (
                 <Card key={q.key} style={{ paddingVertical: 14 }}>
                   <T style={{ fontSize: 18, marginBottom: 10 }}>
-                    {q.emoji} {q.title}
+                    {q.title}
                   </T>
                   <View style={styles.chips}>
                     {q.options.map((opt) => (
@@ -237,6 +272,10 @@ const styles = StyleSheet.create({
     borderStyle: 'dashed',
   },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  habitWeekRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  habitDots: { flexDirection: 'row', gap: 4 },
+  habitDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.line },
+  habitDotOn: { backgroundColor: colors.green },
   textarea: {
     fontFamily: 'Jua_400Regular',
     fontSize: 16,

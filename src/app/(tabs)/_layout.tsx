@@ -25,7 +25,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" options={{ title: '오늘', tabBarIcon: icon('🍽️') }} />
       <Tabs.Screen name="month" options={{ title: '한달', tabBarIcon: icon('🗓️') }} />
       <Tabs.Screen name="week" options={{ title: '일주일', tabBarIcon: icon('📝') }} />
-      <Tabs.Screen name="settings" options={{ title: '라니', tabBarIcon: icon('🐱') }} />
+      <Tabs.Screen name="settings" options={{ title: '설정', tabBarIcon: icon('🐱') }} />
     </Tabs>
   );
 }

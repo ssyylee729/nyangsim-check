@@ -6,6 +6,7 @@ import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import * as Notifications from 'expo-notifications';
 import * as Haptics from 'expo-haptics';
+import { HabitSettings } from '@/components/HabitSettings';
 import { Nyang } from '@/components/Nyang';
 import { TimePickerModal } from '@/components/TimePickerModal';
 import { Button, Card, Chip, SpeechBubble, T } from '@/components/ui';
@@ -161,8 +162,6 @@ export default function SettingsScreen() {
   return (
     <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <KeyboardAwareScrollView ref={scrollRef} bottomOffset={40} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-          <T style={{ fontSize: 26 }}>라니의 냥심체크 🐱</T>
-
           <View style={styles.hero}>
             <Nyang mood={enabled ? 'idle' : 'sleepy'} size={120} />
             <SpeechBubble style={{ marginLeft: 14, flex: 1 }}>
@@ -219,6 +218,8 @@ export default function SettingsScreen() {
               미리보기: &quot;{n} 오늘 뭐 먹었는지 라니한테만 말해봐~&quot;
             </T>
           </Card>
+
+          <HabitSettings />
 
           <Card>
             <View style={styles.switchRow}>
