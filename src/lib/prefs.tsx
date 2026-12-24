@@ -1,9 +1,10 @@
+import { AppState } from 'react-native';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useSQLiteContext } from 'expo-sqlite';
 import { getSetting, setSetting } from '@/db';
 import type { NyangAccessory } from '@/characters/nyangSvg';
 import { ACCESSORIES, DEFAULT_NICKNAME, DEFAULT_REMINDERS, DEFAULT_THEME, NICKNAME_MAX, THEMES, type Palette, type Reminder, type ThemeKey } from '@/lib/constants';
-import { cancelDailyReminders, scheduleDailyReminders } from '@/lib/notifications';
+import { cancelDailyReminders, scheduleComebackNudge, scheduleDailyReminders } from '@/lib/notifications';
 
 const KEY_NICKNAME = 'nickname';
 const KEY_REMINDERS = 'reminders';
@@ -92,7 +93,10 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
         await cancelDailyReminders();
         return true;
       }
-      return scheduleDailyReminders(list, name);
+      // 매일 알림을 다시 예약하면 예약된 알림이 전부 지워지니, 컴백 알림은 그 뒤에 다시 건다.
+      const ok = await scheduleDailyReminders(list, name);
+      if (ok) await scheduleComebackNudge(name).catch(() => {});
+      return ok;
     },
     [],
   );
@@ -128,6 +132,16 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
       alive = false;
     };
   }, [db, apply, loadCount]);
+
+  // 앱이 백그라운드에 살아 있다가 다시 앞으로 오는 경우에는 처음 열 때의 예약이 다시 돌지 않는다.
+  // 앱을 연 걸로 보고 컴백 알림을 뒤로 미룬다 (안 그러면 매일 쓰는 사람도 이틀 뒤에 "어디 갔어" 알림을 받는다).
+  useEffect(() => {
+    if (!remindersEnabled) return;
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') scheduleComebackNudge(nickname).catch(() => {});
+    });
+    return () => sub.remove();
+  }, [remindersEnabled, nickname]);
 
   const setNickname = useCallback(
     async (raw: string) => {

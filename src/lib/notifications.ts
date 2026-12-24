@@ -41,6 +41,21 @@ const MESSAGES: Record<ReminderKey, { title: string; bodies: (n: string) => stri
   },
 };
 
+/** 이만큼 앱을 안 열면 "어디 갔어" 알림이 간다. 앱을 열 때마다 이 시점이 뒤로 밀린다. */
+export const COMEBACK_NUDGE_DAYS = 2;
+const COMEBACK_NUDGE_HOUR = 20;
+const COMEBACK_NUDGE_ID = 'comeback-nudge';
+
+const COMEBACK_MESSAGE = {
+  title: '라니가 기다리고 있어 😿',
+  bodies: (n: string) => [
+    `${n}... 어디 갔어? 라니 혼자 기다리고 있다냥 😿`,
+    `${n} 이틀째 소식이 없네... 밥은 잘 챙겨 먹고 있어? 🥺`,
+    `${n} 보고 싶다냥... 잠깐이라도 들러서 오늘 뭐 먹었는지 알려줘 🐾`,
+    `라니는 ${n} 기다리다 졸고 있었다냥... 💤 잠깐만 들러줘!`,
+  ],
+};
+
 const pick = <T,>(arr: T[]) => arr[Math.floor(Math.random() * arr.length)];
 
 export function setupNotificationHandler() {
@@ -102,6 +117,29 @@ export async function scheduleDailyReminders(reminders: Reminder[], nickname: st
     });
   }
   return true;
+}
+
+/**
+ * 앱을 안 열고 COMEBACK_NUDGE_DAYS 일이 지나면 저녁에 한 번 가는 일회성 알림을 예약한다.
+ * 앱이 앞으로 올 때마다 다시 예약하므로, 꾸준히 쓰는 동안에는 울리지 않는다.
+ * 기록을 안 남긴 날을 세는 게 아니라 앱을 안 연 날을 센다 (기록 때마다 다시 예약하지 않아도 되도록).
+ * 권한을 새로 묻지는 않는다 (앱이 앞으로 올 때마다 불러서 팝업이 반복되지 않게).
+ */
+export async function scheduleComebackNudge(nickname: string): Promise<void> {
+  if (Platform.OS === 'web') return;
+  const perm = await Notifications.getPermissionsAsync();
+  if (!perm.granted) return;
+
+  const date = new Date();
+  date.setDate(date.getDate() + COMEBACK_NUDGE_DAYS);
+  date.setHours(COMEBACK_NUDGE_HOUR, 0, 0, 0);
+
+  await Notifications.cancelScheduledNotificationAsync(COMEBACK_NUDGE_ID).catch(() => {});
+  await Notifications.scheduleNotificationAsync({
+    identifier: COMEBACK_NUDGE_ID,
+    content: { title: COMEBACK_MESSAGE.title, body: pick(COMEBACK_MESSAGE.bodies(nickname)) },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date, channelId: CHANNEL_ID },
+  });
 }
 
 export async function cancelDailyReminders() {
