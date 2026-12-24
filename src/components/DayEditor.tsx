@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Keyboard, Platform, Pressable, StyleSheet, TextInput, View, type TextInputInstance } from 'react-native';
 import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
 import { router, useFocusEffect } from 'expo-router';
@@ -10,6 +10,7 @@ import {
   getDay,
   getHabitsForDate,
   getMeals,
+  getRecordedDates,
   setDayMemo,
   setDayScore,
   setHabitDone,
@@ -18,9 +19,10 @@ import {
   type HabitOfDay,
   type Meal,
 } from '@/db';
-import { SCORES, SLOTS, scoreInfo, type Score, type Slot, type Palette } from '@/lib/constants';
-import { formatKorean } from '@/lib/dates';
-import { useNickname, useThemed } from '@/lib/prefs';
+import { ACCESSORIES, SCORES, SLOTS, scoreInfo, type Score, type Slot, type Palette } from '@/lib/constants';
+import { formatKorean, todayKey } from '@/lib/dates';
+import { comebackCheer, computeStreak, isComeback, streakCheer } from '@/lib/streak';
+import { usePrefs, useThemed } from '@/lib/prefs';
 import { useTabReselect } from '@/hooks/useTabReselect';
 import { HabitCelebration } from './HabitCelebration';
 import { Nyang } from './Nyang';
@@ -44,12 +46,17 @@ const CLOSE_DELAY_MS = 200;
 export function DayEditor({ date, isToday = false }: Props) {
   const { colors, styles } = useThemed(makeStyles);
   const db = useSQLiteContext();
-  const n = useNickname();
+  const { nickname: n, unlockedAccessories, unlockAccessories } = usePrefs();
   const [meals, setMeals] = useState<Meal[]>([]);
   const [habits, setHabits] = useState<HabitOfDay[]>([]);
-  /** 습관을 전부 지킨 순간마다 1씩 올려서 축하 연출을 한 번 띄운다 */
-  const [celebrate, setCelebrate] = useState(0);
+  /** id 가 바뀔 때마다 축하 연출을 한 번 띄운다 (습관을 다 지켰을 때, 새 옷을 받았을 때) */
+  const [celebration, setCelebration] = useState({ id: 0, message: '', long: false });
+  const celebrate = useCallback(
+    (message: string, long = false) => setCelebration((c) => ({ id: c.id + 1, message, long })),
+    [],
+  );
   const [day, setDay] = useState<DayRecord>({ date, score: null, memo: '' });
+  const [recorded, setRecorded] = useState<string[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [memo, setMemo] = useState('');
   const session = useRef<Session | null>(null);
@@ -64,8 +71,9 @@ export function DayEditor({ date, isToday = false }: Props) {
   const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
 
   const load = useCallback(async () => {
-    const [m, d, h] = await Promise.all([getMeals(db, date), getDay(db, date), getHabitsForDate(db, date)]);
+    const [m, d, h, r] = await Promise.all([getMeals(db, date), getDay(db, date), getHabitsForDate(db, date), getRecordedDates(db)]);
     setMeals(m);
+    setRecorded(r);
     setDay(d);
     setHabits(h);
     setMemo(d.memo);
@@ -83,12 +91,36 @@ export function DayEditor({ date, isToday = false }: Props) {
   const habitDoneCount = habits.filter((h) => h.done).length;
   const allHabitsDone = habits.length > 0 && habitDoneCount === habits.length;
 
+  // 연속 기록은 저장하지 않고 기록한 날에서 매번 계산한다. 오늘 탭에서만 쓴다.
+  const streak = useMemo(() => computeStreak(recorded, todayKey()), [recorded]);
+  const comeback = isToday && isComeback(streak);
+
+  // 최장 연속일이 기준에 닿으면 새 옷을 열어서 입혀준다. 한 번 열린 옷은 저장해 두니 나중에 기록을 고쳐도 남는다.
+  // 화면이 여러 개 떠 있어도 한 번만 열리게 오늘 탭에서만 처리한다 (지난 날을 고쳐 열린 옷은 오늘 탭으로 돌아오면 받는다).
+  useEffect(() => {
+    if (!isToday) return;
+    const due = ACCESSORIES.filter((a) => streak.longest >= a.days && !unlockedAccessories.includes(a.key));
+    if (due.length === 0) return;
+    const newest = due[due.length - 1];
+    unlockAccessories(
+      due.map((a) => a.key),
+      newest.key,
+    )
+      .then(() => {
+        celebrate(newest.gift(n), true);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      })
+      .catch(() => {});
+  }, [isToday, streak.longest, unlockedAccessories, unlockAccessories, celebrate, n]);
+  const streakLine = isToday ? streakCheer(n, streak) : null;
+
   const greeting = (() => {
     if (info) return info.cheer(n);
     if (confessionCount > 0) return `${n} 냥심고백 ${confessionCount}건 접수됐어... 😾 그래도 솔직해서 칭찬할게.`;
     if (allHabitsDone) return `${n} 오늘 습관 ${habits.length}개를 다 지켰어! 라니가 박수 짝짝짝 👏`;
-    if (meals.length === 0) return isToday ? `${n} 오늘 뭐 먹었는지 라니한테만 말해봐~` : `${n}, 이 날은 아직 기록이 없어.`;
-    return `${n} 잘 기록하고 있네! 건강 챙겨줘서 고마워 ❤️ 하루 끝에 점수도 매겨봐`;
+    if (comeback) return comebackCheer(n, streak);
+    if (meals.length === 0) return isToday ? (streakLine ?? `${n} 오늘 뭐 먹었는지 라니한테만 말해봐~`) : `${n}, 이 날은 아직 기록이 없어.`;
+    return streakLine ?? `${n} 잘 기록하고 있네! 건강 챙겨줘서 고마워 ❤️ 하루 끝에 점수도 매겨봐`;
   })();
 
   const mascotMood = info
@@ -97,7 +129,9 @@ export function DayEditor({ date, isToday = false }: Props) {
       ? 'angry'
       : allHabitsDone
         ? 'happy'
-        : meals.length === 0
+        : comeback
+          ? 'reflect'
+          : meals.length === 0
           ? 'idle'
           : 'eating';
 
@@ -228,7 +262,7 @@ export function DayEditor({ date, isToday = false }: Props) {
     // 먼저 화면에 반영하고 저장한다. 실패하면 다시 읽어서 원래대로 돌린다.
     setHabits((prev) => prev.map((x) => (x.id === h.id ? { ...x, done: next } : x)));
     if (completes) {
-      setCelebrate((c) => c + 1);
+      celebrate(`${n} ${isToday ? '오늘' : '이 날'} 습관 ${habits.length}개를 다 지켰어! 라니가 박수 짝짝짝 👏`);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     } else if (next) {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -257,6 +291,17 @@ export function DayEditor({ date, isToday = false }: Props) {
         </View>
 
         {isToday && <T style={styles.dateTitle}>{formatKorean(date)}</T>}
+
+        {isToday && streak.totalDays > 0 && (
+          <View style={styles.streakRow}>
+            <View style={[styles.streakChip, streak.current > 0 && styles.streakChipOn]}>
+              <T style={{ fontSize: 15, color: streak.current > 0 ? colors.accentDark : colors.textSoft }}>
+                {streak.current > 0 ? `🔥 ${streak.current}일 연속` : '🐾 연속 기록 0일'}
+              </T>
+            </View>
+            <T style={{ fontSize: 13, color: colors.textSoft }}>최장 {streak.longest}일 · 누적 {streak.totalDays}일</T>
+          </View>
+        )}
 
         {SLOTS.map((slot) => {
           const slotMeals = meals.filter((m) => m.slot === slot.key);
@@ -407,7 +452,7 @@ export function DayEditor({ date, isToday = false }: Props) {
           />
         </Card>
     </KeyboardAwareScrollView>
-    <HabitCelebration trigger={celebrate} message={`${n} ${isToday ? '오늘' : '이 날'} 습관 ${habits.length}개를 다 지켰어! 라니가 박수 짝짝짝 👏`} />
+    <HabitCelebration trigger={celebration.id} message={celebration.message} long={celebration.long} />
     </View>
   );
 }
@@ -416,6 +461,9 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   scroll: { padding: 16, paddingBottom: 48, gap: 12 },
   hero: { flexDirection: 'row', alignItems: 'center', marginBottom: 2 },
   dateTitle: { fontSize: 24, marginBottom: 2, marginLeft: 4 },
+  streakRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginLeft: 4, marginTop: -6 },
+  streakChip: { borderRadius: 999, borderWidth: 2, borderColor: colors.line, backgroundColor: colors.card, paddingVertical: 4, paddingHorizontal: 12 },
+  streakChipOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
   slotCard: { paddingVertical: 14 },
   slotHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   slotTitle: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },

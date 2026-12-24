@@ -4,6 +4,8 @@
 
 export type NyangMood = 'idle' | 'happy' | 'soso' | 'reflect' | 'angry' | 'eating' | 'sleepy';
 export type NyangView = 'full' | 'face';
+/** 머리/목에 거는 소품. 몸이 보이는 'full' 에서만 그린다. */
+export type NyangAccessory = 'ribbon' | 'glasses' | 'hat' | 'bowtie' | 'scarf' | 'sunglasses' | 'crown';
 
 const OUTLINE = '#7A4B2A';
 const INK = '#4A2E1B';
@@ -203,7 +205,74 @@ function head(): string {
   <ellipse cx="${CX}" cy="${CY}" rx="${RX}" ry="${RY}" fill="none" stroke="${OUTLINE}" stroke-width="3.2"/>`;
 }
 
-export function nyangSvg(mood: NyangMood = 'idle', view: NyangView = 'full'): string {
+function accessoryLayer(kind: NyangAccessory | null): string {
+  switch (kind) {
+    case 'ribbon':
+      // 양쪽 귀 옆에 같은 리본을 좌우 대칭으로 단다
+      return [-1, 1]
+        .map(
+          (side) => `<g transform="translate(${CX + side * 50} 52) rotate(${side * 18}) scale(.9)" stroke="#C2456D" stroke-width="2.2" stroke-linejoin="round">
+        <path d="M0 0 C-7 -13 -23 -11 -23 0 C-23 11 -7 13 0 0Z" fill="#FF8FB1"/>
+        <path d="M0 0 C7 -13 23 -11 23 0 C23 11 7 13 0 0Z" fill="#FF8FB1"/>
+        <path d="M-15 -4 Q-11 -2 -9 0 M15 -4 Q11 -2 9 0" fill="none" stroke="#FFC2D4" stroke-width="2" stroke-linecap="round"/>
+        <circle r="5.2" fill="#FF6F9C"/>
+      </g>`,
+        )
+        .join('');
+    case 'glasses':
+      // 눈(70,104 / 130,104)을 감싸는 동그란 안경. 렌즈는 거의 투명해서 눈 표정이 그대로 보인다.
+      return `<g fill="none" stroke="#5B4636" stroke-width="3.2" stroke-linecap="round">
+        <circle cx="70" cy="104" r="19" fill="#DFF3FF" fill-opacity=".28"/>
+        <circle cx="130" cy="104" r="19" fill="#DFF3FF" fill-opacity=".28"/>
+        <path d="M89 101 Q100 95 111 101"/>
+        <path d="M51 100 L41 95 M149 100 L159 95"/>
+        <path d="M58 94 Q63 90 69 90" stroke="#fff" stroke-width="2.6" opacity=".85"/>
+        <path d="M118 94 Q123 90 129 90" stroke="#fff" stroke-width="2.6" opacity=".85"/>
+      </g>`;
+    case 'sunglasses':
+      return `<g stroke="#1E1F2E" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M50 94 L90 94 Q92 118 78 122 Q56 124 50 106 Z" fill="#2B2D42"/>
+        <path d="M150 94 L110 94 Q108 118 122 122 Q144 124 150 106 Z" fill="#2B2D42"/>
+        <path d="M90 99 Q100 93 110 99" fill="none" stroke-width="3.4"/>
+        <path d="M50 97 L40 93 M150 97 L160 93" fill="none"/>
+        <path d="M58 100 L68 100 M58 106 L63 106 M132 100 L142 100 M132 106 L137 106" fill="none" stroke="#8EA2FF" stroke-width="2.6" opacity=".8"/>
+      </g>`;
+    case 'bowtie':
+      // 턱 바로 아래, 가슴 위에 다는 나비넥타이
+      return `<g transform="translate(100 164)" stroke="#2B3A67" stroke-width="2.2" stroke-linejoin="round">
+        <path d="M0 0 L-22 -11 Q-26 0 -22 11 Z" fill="#4C6EF5"/>
+        <path d="M0 0 L22 -11 Q26 0 22 11 Z" fill="#4C6EF5"/>
+        <path d="M-17 -5 L-9 -1 M17 -5 L9 -1" fill="none" stroke="#8FA8FF" stroke-width="2" stroke-linecap="round"/>
+        <rect x="-5.5" y="-6.5" width="11" height="13" rx="3.5" fill="#3B5BDB"/>
+      </g>`;
+    case 'hat':
+      // 챙 → 몸통 → 띠 순서로 그려서 모자가 머리 위에 얹힌 모양으로 보이게 한다
+      return `<g transform="rotate(-9 100 46)" stroke="#2B2D42" stroke-width="2.4" stroke-linejoin="round">
+        <ellipse cx="100" cy="46" rx="34" ry="7.5" fill="#4A4E69"/>
+        <path d="M80 46 L81 16 Q81 11 86 11 L114 11 Q119 11 119 16 L120 46 Z" fill="#4A4E69"/>
+        <path d="M80.4 36 L119.6 36 L120 46 L80 46 Z" fill="#F2A04E"/>
+        <path d="M88 16 L88 31" fill="none" stroke="#7D82A8" stroke-width="2.6" stroke-linecap="round"/>
+      </g>`;
+    case 'scarf':
+      // 늘어진 끝자락을 먼저, 목에 두른 띠를 그 위에 그린다
+      return `<path d="M121 153 L139 151 L146 179 L128 184 Z" fill="#E5534B" stroke="#A8322C" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M127 170 L145 167" stroke="#A8322C" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M50 139 Q100 186 150 139" fill="none" stroke="#A8322C" stroke-width="18" stroke-linecap="round"/>
+      <path d="M50 139 Q100 186 150 139" fill="none" stroke="#E5534B" stroke-width="13.4" stroke-linecap="round"/>
+      <path d="M72 155 L75 162 M89 162 L91 169 M108 164 L109 171 M126 158 L127 165" stroke="#FF9C94" stroke-width="2.6" stroke-linecap="round"/>`;
+    case 'crown':
+      return `<g transform="rotate(-6 100 50)" stroke="#B9800A" stroke-width="2.4" stroke-linejoin="round">
+        <path d="M78 50 L74 22 L88 35 L100 16 L112 35 L126 22 L122 50 Z" fill="#FFC83D"/>
+        <path d="M78 50 L122 50" fill="none" stroke="#B9800A" stroke-width="3"/>
+        <circle cx="100" cy="40" r="4.2" fill="#E5534B"/>
+        <circle cx="74" cy="22" r="3" fill="#FFF3B0"/><circle cx="126" cy="22" r="3" fill="#FFF3B0"/><circle cx="100" cy="16" r="3" fill="#FFF3B0"/>
+      </g>`;
+    default:
+      return '';
+  }
+}
+
+export function nyangSvg(mood: NyangMood = 'idle', view: NyangView = 'full', accessory: NyangAccessory | null = null): string {
   const viewBox = view === 'face' ? '10 24 180 150' : '0 0 200 200';
   const showBody = view === 'full';
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}">
@@ -216,8 +285,10 @@ export function nyangSvg(mood: NyangMood = 'idle', view: NyangView = 'full'): st
   ${nose()}
   ${mouth(mood)}
   ${extras(mood)}
+  ${showBody ? accessoryLayer(accessory) : ''}
   ${showBody ? paws(mood) : ''}
 </svg>`;
 }
 
 export const NYANG_MOODS: NyangMood[] = ['idle', 'happy', 'soso', 'reflect', 'angry', 'eating', 'sleepy'];
+export const NYANG_ACCESSORIES: NyangAccessory[] = ['ribbon', 'glasses', 'hat', 'bowtie', 'scarf', 'sunglasses', 'crown'];

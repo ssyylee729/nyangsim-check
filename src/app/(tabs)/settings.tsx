@@ -10,7 +10,10 @@ import { HabitSettings } from '@/components/HabitSettings';
 import { Nyang } from '@/components/Nyang';
 import { TimePickerModal } from '@/components/TimePickerModal';
 import { Button, Card, Chip, SpeechBubble, T } from '@/components/ui';
-import { formatTime, NICKNAME_MAX, NICKNAME_PRESETS, REMINDER_LABELS, THEMES, type Palette, type Reminder, type ThemeKey } from '@/lib/constants';
+import { ACCESSORIES, formatTime, NICKNAME_MAX, NICKNAME_PRESETS, REMINDER_LABELS, THEMES, type Palette, type Reminder, type ThemeKey } from '@/lib/constants';
+import { getRecordedDates } from '@/db';
+import { computeStreak } from '@/lib/streak';
+import { todayKey } from '@/lib/dates';
 import { useTabReselect } from '@/hooks/useTabReselect';
 import { exportBackup, pickBackup, restoreBackup } from '@/lib/backup';
 import { josa } from '@/lib/josa';
@@ -25,7 +28,7 @@ function notify(title: string, message: string) {
 
 export default function SettingsScreen() {
   const { colors, styles } = useThemed(makeStyles);
-  const { nickname: n, setNickname, theme, setTheme, remindersEnabled: enabled, setRemindersEnabled, reminders, updateReminder, reload } = usePrefs();
+  const { nickname: n, setNickname, theme, setTheme, accessory, setAccessory, unlockedAccessories, remindersEnabled: enabled, setRemindersEnabled, reminders, updateReminder, reload } = usePrefs();
   const db = useSQLiteContext();
   const [busy, setBusy] = useState(false);
   const [permitted, setPermitted] = useState<boolean | null>(null);
@@ -33,13 +36,16 @@ export default function SettingsScreen() {
   const [customMode, setCustomMode] = useState(isCustom);
   const [nameDraft, setNameDraft] = useState(n);
   const [editing, setEditing] = useState<Reminder | null>(null);
+  const [longest, setLongest] = useState(0);
 
   const refresh = useCallback(async () => {
+    // 잠긴 옷에 "며칠 남았어" 를 보여주려고 최장 연속일을 읽어 둔다
+    setLongest(computeStreak(await getRecordedDates(db), todayKey()).longest);
     if (Platform.OS !== 'web') {
       const p = await Notifications.getPermissionsAsync();
       setPermitted(p.granted);
     }
-  }, []);
+  }, [db]);
 
   useFocusEffect(
     useCallback(() => {
@@ -220,6 +226,51 @@ export default function SettingsScreen() {
             </T>
           </Card>
 
+          <Card>
+            <T style={{ fontSize: 18 }}>🧣 라니 옷장</T>
+            <T style={{ fontSize: 13, color: colors.textSoft, marginTop: 2 }}>
+              연속으로 기록하면 옷이 열려. 한 번 열린 옷은 기록이 끊겨도 그대로 남아!
+            </T>
+            <View style={styles.closet}>
+              <Pressable
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  setAccessory(null).catch(() => {});
+                }}
+                style={[styles.closetItem, accessory === null && styles.closetItemOn]}
+              >
+                <T style={{ fontSize: 26 }}>🐱</T>
+                <T style={{ fontSize: 13, color: accessory === null ? colors.text : colors.textSoft }}>기본</T>
+              </Pressable>
+              {ACCESSORIES.map((a) => {
+                const open = unlockedAccessories.includes(a.key);
+                const on = accessory === a.key;
+                return (
+                  <Pressable
+                    key={a.key}
+                    disabled={!open}
+                    onPress={() => {
+                      Haptics.selectionAsync().catch(() => {});
+                      setAccessory(a.key).catch(() => {});
+                    }}
+                    style={[styles.closetItem, on && styles.closetItemOn, !open && styles.closetItemLocked]}
+                  >
+                    <T style={{ fontSize: 26 }}>{open ? a.emoji : '🔒'}</T>
+                    <T style={{ fontSize: 13, color: on ? colors.text : colors.textSoft }}>{a.label}</T>
+                    <T style={{ fontSize: 11, color: colors.textSoft }}>
+                      {open ? '열림' : `${Math.max(a.days - longest, 0)}일 남음`}
+                    </T>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <T style={{ fontSize: 12, color: colors.textSoft, marginTop: 10 }}>
+              지금까지 최장 {longest}일 연속 · {ACCESSORIES.find((a) => a.days > longest)
+                ? `다음 옷은 ${ACCESSORIES.find((a) => a.days > longest)!.days}일 연속이면 열려`
+                : '옷을 전부 모았어!'}
+            </T>
+          </Card>
+
           <HabitSettings />
 
           <Card>
@@ -346,6 +397,20 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
+  closet: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
+  closetItem: {
+    flexBasis: '30%',
+    flexGrow: 1,
+    alignItems: 'center',
+    gap: 2,
+    paddingVertical: 10,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: colors.line,
+    backgroundColor: colors.field,
+  },
+  closetItemOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
+  closetItemLocked: { opacity: 0.55 },
   themes: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 },
   themeItem: { alignItems: 'center', gap: 6, flex: 1 },
   swatch: { width: 48, height: 48, borderRadius: 24, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },

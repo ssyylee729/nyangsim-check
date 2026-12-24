@@ -1,4 +1,4 @@
-import type { NyangMood } from '@/characters/nyangSvg';
+import type { NyangAccessory, NyangMood } from '@/characters/nyangSvg';
 
 /** 화면에서 쓰는 색 한 벌. 테마마다 값만 다르다. */
 export type Palette = {
@@ -133,6 +133,17 @@ export const THEMES: Record<ThemeKey, { label: string; colors: Palette }> = {
 const SOSO = { color: '#F2A04E', soft: '#FFF0C2' };
 
 export const FONT = 'Jua_400Regular';
+
+/** 라니 옷장. days 가 작은 순서로 둔다 (다음 옷 안내와 새 옷 선물이 이 순서에 기대고 있다). 최장 연속 기록일이 days 에 닿으면 열리고, 한 번 열린 옷은 기록을 고쳐도 사라지지 않는다. */
+export const ACCESSORIES: { key: NyangAccessory; label: string; emoji: string; days: number; gift: (n: string) => string }[] = [
+  { key: 'ribbon', label: '리본', emoji: '🎀', days: 3, gift: (n) => `${n} 3일 연속이야! 선물로 리본을 달아줄게냥 🎀` },
+  { key: 'glasses', label: '안경', emoji: '👓', days: 5, gift: (n) => `${n} 5일 연속! 똑똑해 보이는 안경을 써볼게냥 👓` },
+  { key: 'hat', label: '모자', emoji: '🎩', days: 7, gift: (n) => `${n} 일주일 연속이라니! 멋진 모자를 선물할게냥 🎩` },
+  { key: 'bowtie', label: '나비넥타이', emoji: '👔', days: 10, gift: (n) => `${n} 10일 연속! 신사답게 나비넥타이를 맸다냥 🎩` },
+  { key: 'scarf', label: '목도리', emoji: '🧣', days: 14, gift: (n) => `${n} 2주 연속! 따뜻한 목도리를 둘러줄게냥 🧣` },
+  { key: 'sunglasses', label: '선글라스', emoji: '🕶️', days: 21, gift: (n) => `${n} 21일 연속이라니, 멋쟁이! 선글라스는 라니의 선물이다냥 😎` },
+  { key: 'crown', label: '왕관', emoji: '👑', days: 30, gift: (n) => `${n} 30일 연속이야!! 라니가 왕관을 바친다냥 👑` },
+];
 
 export type Slot = 'morning' | 'lunch' | 'afternoon' | 'dinner' | 'night';
 

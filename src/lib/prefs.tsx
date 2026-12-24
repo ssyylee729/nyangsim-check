@@ -1,13 +1,16 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useSQLiteContext } from 'expo-sqlite';
 import { getSetting, setSetting } from '@/db';
-import { DEFAULT_NICKNAME, DEFAULT_REMINDERS, DEFAULT_THEME, NICKNAME_MAX, THEMES, type Palette, type Reminder, type ThemeKey } from '@/lib/constants';
+import type { NyangAccessory } from '@/characters/nyangSvg';
+import { ACCESSORIES, DEFAULT_NICKNAME, DEFAULT_REMINDERS, DEFAULT_THEME, NICKNAME_MAX, THEMES, type Palette, type Reminder, type ThemeKey } from '@/lib/constants';
 import { cancelDailyReminders, scheduleDailyReminders } from '@/lib/notifications';
 
 const KEY_NICKNAME = 'nickname';
 const KEY_REMINDERS = 'reminders';
 const KEY_ENABLED = 'reminders_enabled';
 const KEY_THEME = 'theme';
+const KEY_ACCESSORY = 'accessory';
+const KEY_UNLOCKED = 'unlocked_accessories';
 
 type Prefs = {
   /** 라니가 부르는 호칭 (기본값: 엄마) */
@@ -15,6 +18,13 @@ type Prefs = {
   /** 앱 전체 색 테마 (기본값: 주황) */
   theme: ThemeKey;
   setTheme: (key: ThemeKey) => Promise<void>;
+  /** 라니가 지금 입고 있는 옷 (없으면 null) */
+  accessory: NyangAccessory | null;
+  /** 한 번 열린 옷 전부. 기록을 지워도 줄어들지 않는다. */
+  unlockedAccessories: NyangAccessory[];
+  setAccessory: (key: NyangAccessory | null) => Promise<void>;
+  /** 새로 열린 옷을 저장하고, wear 를 주면 바로 입힌다 */
+  unlockAccessories: (keys: NyangAccessory[], wear?: NyangAccessory) => Promise<void>;
   remindersEnabled: boolean;
   reminders: Reminder[];
   setNickname: (name: string) => Promise<void>;
@@ -46,6 +56,18 @@ function parseReminders(raw: string | null): Reminder[] {
   }
 }
 
+const isAccessory = (v: unknown): v is NyangAccessory => ACCESSORIES.some((a) => a.key === v);
+
+function parseUnlocked(raw: string | null): NyangAccessory[] {
+  if (!raw) return [];
+  try {
+    const list = JSON.parse(raw);
+    return Array.isArray(list) ? list.filter(isAccessory) : [];
+  } catch {
+    return [];
+  }
+}
+
 const isThemeKey = (v: string | null): v is ThemeKey => v != null && v in THEMES;
 
 export function normalizeNickname(name: string) {
@@ -57,6 +79,8 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
   const [loaded, setLoaded] = useState(false);
   const [nickname, setNicknameState] = useState(DEFAULT_NICKNAME);
   const [theme, setThemeState] = useState<ThemeKey>(DEFAULT_THEME);
+  const [accessory, setAccessoryState] = useState<NyangAccessory | null>(null);
+  const [unlocked, setUnlockedState] = useState<NyangAccessory[]>([]);
   const [remindersEnabled, setEnabledState] = useState(true);
   const [reminders, setRemindersState] = useState<Reminder[]>(DEFAULT_REMINDERS);
   const [loadCount, setLoadCount] = useState(0);
@@ -77,11 +101,13 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let alive = true;
     (async () => {
-      const [n, r, e, t] = await Promise.all([
+      const [n, r, e, t, acc, unl] = await Promise.all([
         getSetting(db, KEY_NICKNAME),
         getSetting(db, KEY_REMINDERS),
         getSetting(db, KEY_ENABLED),
         getSetting(db, KEY_THEME),
+        getSetting(db, KEY_ACCESSORY),
+        getSetting(db, KEY_UNLOCKED),
       ]);
       if (!alive) return;
       const name = n && normalizeNickname(n) ? normalizeNickname(n) : DEFAULT_NICKNAME;
@@ -89,6 +115,10 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
       const enabled = e !== 'off';
       setNicknameState(name);
       setThemeState(isThemeKey(t) ? t : DEFAULT_THEME);
+      const owned = parseUnlocked(unl);
+      setUnlockedState(owned);
+      // 열리지 않은 옷을 입고 있을 수는 없다 (백업 파일이 손상됐을 때 대비)
+      setAccessoryState(isAccessory(acc) && owned.includes(acc) ? acc : null);
       setRemindersState(list);
       setEnabledState(enabled);
       setLoaded(true);
@@ -118,6 +148,24 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
     [db],
   );
 
+  const setAccessory = useCallback(
+    async (key: NyangAccessory | null) => {
+      setAccessoryState(key);
+      await setSetting(db, KEY_ACCESSORY, key ?? '');
+    },
+    [db],
+  );
+
+  const unlockAccessories = useCallback(
+    async (keys: NyangAccessory[], wear?: NyangAccessory) => {
+      const next = ACCESSORIES.map((a) => a.key).filter((k) => unlocked.includes(k) || keys.includes(k));
+      setUnlockedState(next);
+      await setSetting(db, KEY_UNLOCKED, JSON.stringify(next));
+      if (wear) await setAccessory(wear);
+    },
+    [db, unlocked, setAccessory],
+  );
+
   const setRemindersEnabled = useCallback(
     async (on: boolean) => {
       setEnabledState(on);
@@ -143,8 +191,8 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<Prefs>(
-    () => ({ nickname, theme, setTheme, remindersEnabled, reminders, setNickname, setRemindersEnabled, updateReminder, reschedule, reload }),
-    [nickname, theme, setTheme, remindersEnabled, reminders, setNickname, setRemindersEnabled, updateReminder, reschedule, reload],
+    () => ({ nickname, theme, setTheme, accessory, unlockedAccessories: unlocked, setAccessory, unlockAccessories, remindersEnabled, reminders, setNickname, setRemindersEnabled, updateReminder, reschedule, reload }),
+    [nickname, theme, setTheme, accessory, unlocked, setAccessory, unlockAccessories, remindersEnabled, reminders, setNickname, setRemindersEnabled, updateReminder, reschedule, reload],
   );
 
   if (!loaded) return null;

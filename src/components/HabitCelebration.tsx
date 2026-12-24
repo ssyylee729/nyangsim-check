@@ -7,16 +7,20 @@ import { SpeechBubble } from './ui';
 
 const FADE_IN_MS = 220;
 const HOLD_MS = 1500;
+/** 선물처럼 오래 읽어야 하는 문구는 조금 더 머문다 */
+const LONG_HOLD_MS = 2800;
 const FADE_OUT_MS = 700;
 
 type Props = {
   /** 값이 바뀔 때마다 한 번 보여준다. 0 은 아직 보여줄 일이 없다는 뜻 */
   trigger: number;
   message: string;
+  /** true 면 문구가 더 오래 떠 있는다 */
+  long?: boolean;
 };
 
-/** 오늘 습관을 다 지킨 순간 화면 가운데에 라니와 말풍선이 떴다가 서서히 사라진다. 터치는 아래 화면으로 통과한다. */
-export function HabitCelebration({ trigger, message }: Props) {
+/** 습관을 다 지켰을 때나 새 옷을 받았을 때, 화면 가운데에 라니와 말풍선이 떴다가 서서히 사라진다. 터치는 아래 화면으로 통과한다. */
+export function HabitCelebration({ trigger, message, long = false }: Props) {
   const { styles } = useThemed(makeStyles);
   const [opacity] = useState(() => new Animated.Value(0));
   const [scale] = useState(() => new Animated.Value(0.85));
@@ -31,12 +35,12 @@ export function HabitCelebration({ trigger, message }: Props) {
         Animated.timing(opacity, { toValue: 1, duration: FADE_IN_MS, useNativeDriver: native }),
         Animated.spring(scale, { toValue: 1, friction: 5, tension: 120, useNativeDriver: native }),
       ]),
-      Animated.delay(HOLD_MS),
+      Animated.delay(long ? LONG_HOLD_MS : HOLD_MS),
       Animated.timing(opacity, { toValue: 0, duration: FADE_OUT_MS, easing: Easing.out(Easing.quad), useNativeDriver: native }),
     ]);
     anim.start();
     return () => anim.stop();
-  }, [trigger, opacity, scale]);
+  }, [trigger, long, opacity, scale]);
 
   return (
     <View pointerEvents="none" style={styles.overlay}>

@@ -166,6 +166,14 @@ export async function getDaysInRange(db: SQLiteDatabase, from: string, to: strin
   return rows.map((r) => ({ date: r.date, score: r.score as Score | null, memo: r.memo }));
 }
 
+/** 기록한 날(끼니가 하나라도 있거나 점수를 매긴 날) 전부. 습관 체크만 한 날은 넣지 않는다. */
+export async function getRecordedDates(db: SQLiteDatabase): Promise<string[]> {
+  const rows = await db.getAllAsync<{ date: string }>(
+    'SELECT date FROM meals UNION SELECT date FROM days WHERE score IS NOT NULL ORDER BY date',
+  );
+  return rows.map((r) => r.date);
+}
+
 export async function setDayScore(db: SQLiteDatabase, date: string, score: Score | null) {
   await db.runAsync(
     `INSERT INTO days (date, score) VALUES (?, ?)
