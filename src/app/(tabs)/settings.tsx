@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { Alert, Linking, Platform, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, StyleSheet, Switch, TextInput, useWindowDimensions, View } from 'react-native';
 import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from 'expo-router';
@@ -37,6 +37,9 @@ export default function SettingsScreen() {
   const [nameDraft, setNameDraft] = useState(n);
   const [editing, setEditing] = useState<Reminder | null>(null);
   const [longest, setLongest] = useState(0);
+  // 옷장은 한 줄에 4칸. 화면 폭에 맞춰 라니 그림 크기를 정해서 좁은 폰에서도 잘리지 않게 한다 (최대 64).
+  const { width } = useWindowDimensions();
+  const closetPic = Math.max(40, Math.min(64, Math.floor((width - 32 - 32 - 4 - 3 * 8) / 4) - 8));
 
   const refresh = useCallback(async () => {
     // 잠긴 옷에 "며칠 남았어" 를 보여주려고 최장 연속일을 읽어 둔다
@@ -229,7 +232,7 @@ export default function SettingsScreen() {
           <Card>
             <T style={{ fontSize: 18 }}>🧣 라니 옷장</T>
             <T style={{ fontSize: 13, color: colors.textSoft, marginTop: 2 }}>
-              연속으로 기록하면 옷이 열려. 한 번 열린 옷은 기록이 끊겨도 그대로 남아!
+              연속으로 기록하면 아이템이 열려.
             </T>
             <View style={styles.closet}>
               <Pressable
@@ -239,27 +242,34 @@ export default function SettingsScreen() {
                 }}
                 style={[styles.closetItem, accessory === null && styles.closetItemOn]}
               >
-                <T style={{ fontSize: 26 }}>🐱</T>
+                <Nyang mood="happy" accessory={null} size={closetPic} />
                 <T style={{ fontSize: 13, color: accessory === null ? colors.text : colors.textSoft }}>기본</T>
               </Pressable>
               {ACCESSORIES.map((a) => {
                 const open = unlockedAccessories.includes(a.key);
                 const on = accessory === a.key;
+                // 아직 못 연 옷은 이름도 모습도 숨기고 남은 일수만 알려준다
+                if (!open) {
+                  return (
+                    <View key={a.key} style={[styles.closetItem, styles.closetItemLocked]}>
+                      <View style={[styles.lockBox, { height: closetPic }]}>
+                        <T style={{ fontSize: 28 }}>🔒</T>
+                      </View>
+                      <T style={{ fontSize: 13, color: colors.textSoft }}>{Math.max(a.days - longest, 0)}일 남음</T>
+                    </View>
+                  );
+                }
                 return (
                   <Pressable
                     key={a.key}
-                    disabled={!open}
                     onPress={() => {
                       Haptics.selectionAsync().catch(() => {});
                       setAccessory(a.key).catch(() => {});
                     }}
-                    style={[styles.closetItem, on && styles.closetItemOn, !open && styles.closetItemLocked]}
+                    style={[styles.closetItem, on && styles.closetItemOn]}
                   >
-                    <T style={{ fontSize: 26 }}>{open ? a.emoji : '🔒'}</T>
+                    <Nyang mood="happy" accessory={a.key} size={closetPic} />
                     <T style={{ fontSize: 13, color: on ? colors.text : colors.textSoft }}>{a.label}</T>
-                    <T style={{ fontSize: 11, color: colors.textSoft }}>
-                      {open ? '열림' : `${Math.max(a.days - longest, 0)}일 남음`}
-                    </T>
                   </Pressable>
                 );
               })}
@@ -399,18 +409,20 @@ const makeStyles = (colors: Palette) => StyleSheet.create({
   },
   closet: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   closetItem: {
-    flexBasis: '30%',
+    flexBasis: '22%',
     flexGrow: 1,
     alignItems: 'center',
     gap: 2,
-    paddingVertical: 10,
+    paddingVertical: 8,
     borderRadius: 16,
     borderWidth: 2,
     borderColor: colors.line,
     backgroundColor: colors.field,
   },
   closetItemOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
-  closetItemLocked: { opacity: 0.55 },
+  closetItemLocked: { opacity: 0.6 },
+  /** 높이는 라니 그림과 같게 줘서(코드에서) 열린 칸과 잠긴 칸의 줄이 어긋나지 않게 한다 */
+  lockBox: { alignItems: 'center', justifyContent: 'center' },
   themes: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 },
   themeItem: { alignItems: 'center', gap: 6, flex: 1 },
   swatch: { width: 48, height: 48, borderRadius: 24, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
